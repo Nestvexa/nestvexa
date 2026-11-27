@@ -113,8 +113,7 @@ resubscription).
   JSON (at most 16 KiB) and never becomes component state, so a refresh always
   re-reads authorized server state. Changing that would be a breaking change of
   the security model, not a minor release.
-- Delivery stays at-most-once per connection with best-effort replay from a
-  bounded window; no release promises durable or exactly-once delivery, so
+- Delivery stays best effort, with replay from a bounded window only; no release promises durable or exactly-once delivery, so
   clients and applications must tolerate missed and duplicate events.
 - The limits above (connections, queue length, buffer, heartbeat) are
   defaults, not wire guarantees; lowering a default needs a changeset.
