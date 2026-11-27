@@ -7,7 +7,11 @@ upgrades, request body sizes and asset caching.
 
 > **Known gap:** The nginx and Caddy configurations below are templates. They
 > are not run by the repository's suites. Those suites connect browsers
-> directly to each example on `127.0.0.1`.
+> directly to each example on `127.0.0.1`. What is tested is the application
+> side of a TLS-terminating proxy: `tests/proxy-host-routing.test.ts` sends the
+> `Host`, `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-For`
+> headers a proxy adds to Live, server-action and asset routes on Express and
+> Fastify, with and without proxy trust.
 
 ## Origin and CSRF
 
@@ -36,7 +40,41 @@ app.set('trust proxy', 1); // exactly one trusted hop: your proxy
 
 Set the number of hops to match your topology. Never use `true` on a host that
 is directly reachable, because clients can then forge `X-Forwarded-*` headers.
-For Fastify, pass `trustProxy` to the `FastifyAdapter` constructor.
+For Fastify, pass `trustProxy` to the `FastifyAdapter` constructor with the
+proxy's address, for example `new FastifyAdapter({ trustProxy: '10.0.0.5' })`.
+Fastify 5.12.7 (the tested version) ignores `X-Forwarded-Proto`/`-Host` when
+`trustProxy` is only a hop count, because a count cannot tell the proxy from
+a client; Express `trust proxy` accepts a count, an address or `loopback`.
+
+What trusting the proxy changes, as tested:
+
+| Behaviour                                                                            | Without trust                      | With trust                                  |
+| ------------------------------------------------------------------------------------ | ---------------------------------- | ------------------------------------------- |
+| `req.protocol` / `req.hostname` (Express), `request.protocol` / `hostname` (Fastify) | Socket scheme, `Host` header       | `X-Forwarded-Proto`, `X-Forwarded-Host`     |
+| Nest `@Controller({ host })` filter                                                  | Matches the `Host` header          | Matches `X-Forwarded-Host`                  |
+| Live, server-action and upload origin checks                                         | Exact `Origin` = configured origin | Unchanged: forwarded headers are never read |
+| Generated asset and endpoint URLs                                                    | Path-only (`/_nestvexa/...`)       | Unchanged                                   |
+
+A forged `X-Forwarded-Host` therefore cannot select a host-constrained
+controller unless you trust the sender, and can never make Nestvexa accept
+another origin.
+
+## Host routing
+
+Nest's `@Controller({ host: 'admin.example.com' })` and `@HostParam` work for
+your own controllers and pages that mount Live components. Requests for another
+host get 404 on both platforms (Nest 12.2). The Nestvexa routes themselves
+(`/_nestvexa/live`, `/_nestvexa/actions`, the browser assets) are
+**host-neutral**: they answer on every host that reaches the application, and
+rely on the exact origin, CSRF and identity checks rather than on the host. To
+confine them to one hostname, route only that hostname to the application at
+the proxy, or add a global guard that checks the host.
+
+> **Known gap:** Inertia's `back()` compares the `Referer` host with the raw
+> `Host` header, not with the trusted forwarded host. Behind a proxy that
+> rewrites `Host` (nginx without `proxy_set_header Host $host`) it uses the
+> session's previous URL or the configured fallback instead of the Referer, unless the public
+> origin is listed in `allowedOrigins`. It never redirects off-site.
 
 ## Public path prefixes
 
