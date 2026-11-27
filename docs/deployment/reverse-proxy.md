@@ -63,7 +63,8 @@ another origin.
 
 Nest's `@Controller({ host: 'admin.example.com' })` and `@HostParam` work for
 your own controllers and pages that mount Live components. Requests for another
-host get 404 on both platforms (Nest 12.2). The Nestvexa routes themselves
+host get 404 on both platforms with Nest 12.2.0; on Fastify, Nest 12.0.0 answers
+500 instead (its host filter cannot pass a request on). The Nestvexa routes themselves
 (`/_nestvexa/live`, `/_nestvexa/actions`, the browser assets) are
 **host-neutral**: they answer on every host that reaches the application, and
 rely on the exact origin, CSRF and identity checks rather than on the host. To

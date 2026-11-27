@@ -147,6 +147,19 @@ async function send(
     outgoing.end(text);
   });
 }
+/**
+ * A request for another host never reaches a host-constrained controller.
+ * Express passes it on (404). Nest's Fastify host filter cannot pass a
+ * request on: 12.2.0 answers 404, 12.0.0 answers 500 ("HTTP adapter does
+ * not support filtering on host"), so the oldest-Nest CI leg accepts both.
+ */
+function expectRefused(reply: Reply, platform: 'express' | 'fastify'): void {
+  expect(reply.body).not.toContain('<output>');
+  expect(
+    reply.status === 404 || (platform === 'fastify' && reply.status === 500),
+    `status ${reply.status}`,
+  ).toBe(true);
+}
 function livePayload(html: string) {
   const snapshot = /data-nv-snapshot="([^"]+)"/.exec(html)?.[1];
   if (!snapshot) throw new Error('Missing fixture snapshot');
@@ -256,9 +269,10 @@ describe.each(['express', 'fastify'] as const)(
       expect(admin.body).toMatch(/<script type="module" src="\/_nestvexa\//);
       expect(admin.body).not.toMatch(/(?:src|href)="(?:https?:)?\/\//);
       // Another host does not reach the admin controller.
-      expect(
-        (await send(app, '/dashboard', { host: 'other.example.test' })).status,
-      ).toBe(404);
+      expectRefused(
+        await send(app, '/dashboard', { host: 'other.example.test' }),
+        platform,
+      );
       expect(
         JSON.parse(
           (
@@ -304,9 +318,10 @@ describe.each(['express', 'fastify'] as const)(
       expect(probe).toMatchObject({ protocol: 'http' });
       expect(probe.hostname).toBe(internalHost.split(':')[0]);
       // A forged X-Forwarded-Host cannot select the admin controller.
-      expect(
-        (await send(app, '/dashboard', proxied('admin.example.test'))).status,
-      ).toBe(404);
+      expectRefused(
+        await send(app, '/dashboard', proxied('admin.example.test')),
+        platform,
+      );
       // The browser's public Origin still matches: no trust setting needed.
       const page = await send(app, '/dashboard', {
         host: 'admin.example.test',
@@ -353,9 +368,10 @@ describe.each(['express', 'fastify'] as const)(
       expect(page.body).toContain('<output>0</output>');
       // Generated URLs stay path-only, so https pages never load http assets.
       expect(page.body).not.toMatch(/(?:src|href)="(?:https?:)?\/\//);
-      expect(
-        (await send(app, '/dashboard', proxied('other.example.test'))).status,
-      ).toBe(404);
+      expectRefused(
+        await send(app, '/dashboard', proxied('other.example.test')),
+        platform,
+      );
       const live = await send(
         app,
         '/_nestvexa/live/proxy-counter/increment',
