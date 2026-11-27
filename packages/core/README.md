@@ -189,10 +189,14 @@ renderers?, capabilities? })` takes names only (never classes or functions), rej
   versions) and `report()` return frozen data; `require(name)` fails startup for a
   missing feature. Feature packages register through a structural `featureRegistry`
   option while they are instantiated; the registry seals itself when the application
-  has bootstrapped. Live, server actions, uploads, realtime and Inertia register
-  themselves when given the registry, the umbrella registers Live and its HBS renderer
-  (`views`, with `views.hbs.<capability>` flags) automatically, and
-  `DevtoolsModule` lists the report (`kernel.features`).
+  has bootstrapped. Live, server actions, uploads, realtime, Inertia, islands
+  (`IslandRegistry` option), cache (`Cache` config), i18n (`I18nOptions`) and forms
+  (`registerFormsFeature(registry)`) register themselves when given the registry. The
+  umbrella registers Live and its HBS renderer (`views`, with
+  `views.hbs.<capability>` flags) automatically, and every engine added with
+  `registerViewEngine` as `views.<extension>`. `DevtoolsModule` lists the report
+  (`kernel.features`). Tests: `tests/kernel-registry.test.ts`,
+  `tests/kernel-feature-registration.test.ts`.
 - **`NestvexaExceptionFilter`**: HTTP exceptions keep their body (Live
   `{ statusCode, code }`, validation messages) plus `correlationId`; other errors become
   `500 { statusCode, code: 'INTERNAL_ERROR', message: 'Internal server error',
@@ -348,7 +352,7 @@ Status: **Shipped (alpha)**. Configuration, registries, typed routes, the plugin
 
 - `NestvexaExceptionFilter` is opt-in (`app.useGlobalFilters(...)`); exception messages are logged as written apart from credential scrubbing.
 - The kernel identity is opt-in per transport (`kernelIdentity`); hosts wire actions, uploads, realtime and Inertia themselves because the umbrella does not own those modules. Islands have no server transport of their own; they use server actions or Inertia props.
-- Feature packages register in `NestvexaRegistry` only when given the registry; extra view engines added with `registerViewEngine` are not listed.
+- Optional packages register in `NestvexaRegistry` only when the host passes the registry (`featureRegistry` options, `registerFormsFeature`); nothing is discovered from `node_modules`. Flags, mail, UI, AI and offline have no registration yet. View engines added with `registerViewEngine` are listed automatically, but only before the application bootstraps (the registry is sealed afterwards).
 - `DiagnosticsRegistry` has no exporter (OpenTelemetry stays in `@nestvexa/observability`).
 - `PluginRegistry` is a deprecated adapter over the extension model (`pluginExtension`, `registry.extensions()`) and warns once per process (`NVDEP002`). An out-of-tree extension package built against the packed `@nestvexa/core` is installed from its own tarball and booted by `pnpm test:pack` (`tests/pack-consumers/third-party`).
 - Typed routes do not reflect controllers added inside `forRootAsync` factories, Nest versioning or host constraints, and do not generate permission-aware links.

@@ -84,6 +84,20 @@ style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ance
   are visible to whoever passes `authorize` on a development server, the same
   data the template already renders.
 
+## Compatibility consequences
+
+- `data.json` with `schema: "nestvexa-devtools/1"` and the exported
+  `DevtoolsSnapshot` type are the only devtools contract. Within version 1
+  fields are only added; a removed or retyped field needs
+  `nestvexa-devtools/2`. A reader should check `schema` before reading fields.
+- The HTML panel and its stylesheet are not a contract. The mount path is
+  configurable (default `/_nestvexa/devtools`).
+- The devtools are development-only by design: registration throws in
+  production, requests answer 404 there, and every resource requires the host
+  `authorize(request)` policy.
+- Not promised: a browser extension, client-only data such as browser morph
+  timing, and cache or computed-prop instrumentation.
+
 ## Evidence
 
 - `tests/devtools-inspector.test.ts`: catalog, re-render causes, redaction,

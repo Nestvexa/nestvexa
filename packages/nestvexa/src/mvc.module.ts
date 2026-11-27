@@ -9,6 +9,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import {
   CoreModule,
   NestvexaConfigService,
+  NestvexaError,
   NestvexaRegistry,
   boundHttpServer,
 } from '@nestvexa/core';
@@ -74,24 +75,40 @@ function engineProvider(withLive: boolean): Provider {
   };
 }
 
+/**
+ * An adapter's `ViewCapabilities` as kernel capability declarations
+ * (`asyncComposition` → `async-composition`); non-boolean entries are ignored.
+ */
+function rendererCapabilities(
+  name: string,
+  declared: unknown,
+  prefix: string,
+): Record<string, FeatureCapability> {
+  const capabilities: Record<string, FeatureCapability> = {};
+  if (typeof declared !== 'object' || declared === null) return capabilities;
+  for (const [capability, supported] of Object.entries(declared)) {
+    if (typeof supported !== 'boolean' || !/^[a-zA-Z]{1,48}$/.test(capability))
+      continue;
+    capabilities[
+      `${prefix}${capability.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
+    ] = supported
+      ? { supported: true }
+      : { supported: false, reason: `Not supported by the ${name} adapter` };
+  }
+  return capabilities;
+}
+
 /** The default renderer and its declared capabilities, as a kernel feature. */
 function viewsFeature(engine: HbsEngine) {
-  const capabilities: Record<string, FeatureCapability> = {};
-  for (const [name, supported] of Object.entries(engine.capabilities))
-    capabilities[
-      `${engine.name}.${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
-    ] =
-      supported === true
-        ? { supported: true }
-        : {
-            supported: false,
-            reason: `Not supported by the ${engine.name} adapter`,
-          };
   return {
     name: 'views',
     package: 'nestvexa',
     renderers: [engine.name],
-    capabilities,
+    capabilities: rendererCapabilities(
+      engine.name,
+      engine.capabilities,
+      `${engine.name}.`,
+    ),
   };
 }
 
@@ -173,6 +190,10 @@ function fastifyHost(host: unknown): host is FastifyViewHost {
 
 /** A first-party (or `TemplateRoot`-based) adapter for a non-HBS extension. */
 export interface ViewEngineBridge {
+  /** Adapter name listed as the renderer (`ejs`); defaults to the extension. */
+  readonly name?: string;
+  /** `ViewCapabilities` flags, declared as kernel capabilities when present. */
+  readonly capabilities?: object;
   render(view: string, model: Record<string, unknown>): Promise<string>;
   renderFile(
     file: string,
@@ -195,17 +216,43 @@ function fastifyEngineFor(
     : undefined;
 }
 
+export interface RegisterViewEngineOptions {
+  /**
+   * Package listed for the engine in `NestvexaRegistry`. Defaults to
+   * `@nestvexa/engine-<name>` for the first-party ejs, pug and nunjucks
+   * adapters, otherwise `nestvexa` (the package that registered it).
+   */
+  readonly package?: string;
+}
+const firstPartyEngines = new Set(['ejs', 'pug', 'nunjucks']);
+
+/** The application's kernel registry, or null when the app has none. */
+function kernelRegistry(app: INestApplication): NestvexaRegistry | null {
+  try {
+    return app.get(NestvexaRegistry, { strict: false });
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Register another template engine for `@Render('<view>.<extension>')` next to
  * the default Handlebars engine: `app.engine()` on Express; on Fastify the
  * `reply.view` decorator of `configureNestvexa` dispatches by extension. Views
  * without the extension keep rendering with Handlebars. Call before
  * `app.listen()`; the engine is initialized here.
+ *
+ * The engine is listed in `NestvexaRegistry` as the feature
+ * `views.<extension>` with its renderer name and declared capabilities, so
+ * diagnostics and devtools show every installed renderer. After the
+ * application has bootstrapped (`app.init()`/`listen()`) the registry is
+ * sealed and registration fails with `REGISTRY_SEALED`.
  */
 export async function registerViewEngine(
   app: INestApplication,
   extension: string,
   engine: ViewEngineBridge,
+  options: RegisterViewEngineOptions = {},
 ): Promise<void> {
   if (!/^[a-z][a-z0-9]{0,15}$/.test(extension) || extension === 'hbs')
     throw new Error(`Invalid view engine extension: ${extension}`);
@@ -225,7 +272,24 @@ export async function registerViewEngine(
   const engines = viewEngines.get(host) ?? new Map<string, ViewEngineBridge>();
   if (engines.has(extension))
     throw new Error(`A .${extension} view engine is already registered`);
+  const name = engine.name ?? extension;
+  if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(name))
+    throw new Error('A view engine name must be a lowercase identifier');
+  const registry = kernelRegistry(app);
+  if (registry?.sealed)
+    throw new NestvexaError(
+      'REGISTRY_SEALED',
+      'Register view engines before the application bootstraps',
+    );
   await engine.initialize?.();
+  registry?.registerFeature({
+    name: `views.${extension}`,
+    package:
+      options.package ??
+      (firstPartyEngines.has(name) ? `@nestvexa/engine-${name}` : 'nestvexa'),
+    renderers: [name],
+    capabilities: rendererCapabilities(name, engine.capabilities, ''),
+  });
   engines.set(extension, engine);
   viewEngines.set(host, engines);
   if (express)

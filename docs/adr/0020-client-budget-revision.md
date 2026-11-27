@@ -51,3 +51,15 @@ No public API changes.
 [ADR 0036](0036-client-feature-chunks.md) splits sort, stream, upload and
 realtime into on-demand chunks and replaces the single 48 KiB gate with a 44 KiB
 core gate, per-chunk gates and a 60 KiB all-files gate.
+
+## Compatibility consequences
+
+The budget is a repository gate in `scripts/size.mjs`, not a consumer API: this
+decision changed no export, directive or protocol field. Bundle bytes within the
+budget are outside the semver surface in the
+[versioning policy](../release/versioning-and-deprecation.md), so a release may
+grow or shrink the runtime under the gate without a breaking-change entry.
+Raising a gate needs a new ADR with fresh measurements, as this ADR and
+[ADR 0036](0036-client-feature-chunks.md) did. The single-file runtime this ADR
+measured is not a promise either: since ADR 0036 a host that serves its own copy
+of the client must serve every file in `CLIENT_MODULES`, not only `index.js`.

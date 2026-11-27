@@ -4,9 +4,11 @@ Every gate is a root `package.json` script. Four workflows run them:
 
 - [ci.yml](../../.github/workflows/ci.yml) (every push and pull request): the
   `foundation` job on **ubuntu-latest and windows-latest × Node 22 and 24** with
-  `fail-fast: false`, then uploads `artifacts/` as evidence; a `supply-chain` job
-  (secret scan, licence audit); and a `docker` job that builds the documented
-  showcase image (see [Docker](../deployment/docker.md#ci)).
+  `fail-fast: false`, then uploads `artifacts/` as evidence; a `nest-matrix` job
+  that runs the kernel test groups against the oldest and the newest supported
+  NestJS 12.x release ([compatibility](../reference/compatibility.md#nestjs-matrix-job));
+  a `supply-chain` job (secret scan, licence audit); and a `docker` job that builds
+  the documented showcase image (see [Docker](../deployment/docker.md#ci)).
 - [services.yml](../../.github/workflows/services.yml) (every push and pull
   request): `pnpm test:services` against a Redis 7 service container.
 - [nightly.yml](../../.github/workflows/nightly.yml) (daily and on demand): the e2e
@@ -70,5 +72,7 @@ starts a browser belongs to `test:integration` or `test:security`, not `test:uni
 > job builds the image but does not boot the Compose stack. No manual assistive
 > technology review has been done, external links in the docs are not checked,
 > and Node 26 and macOS are untested ([status](../implementation/STATUS.md)).
+> NestJS releases between the oldest and the newest 12.x are untested, and only
+> the kernel groups run on non-locked Nest versions.
 
 For how to test your own application, see the [testing guide](../testing/guide.md).

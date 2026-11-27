@@ -12,9 +12,9 @@ import {
   RENDER_METADATA,
   ROUTE_ARGS_METADATA,
   SSE_METADATA,
-  SSE_OPTIONS_METADATA,
   VERSION_METADATA,
 } from '@nestjs/common/constants';
+import * as nestConstants from '@nestjs/common/constants';
 import type { Type, PipeTransform } from '@nestjs/common';
 import { cloneState } from './protocol.js';
 import type { JsonValue } from './protocol.js';
@@ -237,7 +237,15 @@ function memberDeclaration(
 function callable(value: unknown): value is (this: object) => unknown {
   return typeof value === 'function';
 }
-const nestInvocationMetadata = [
+/**
+ * `SSE_OPTIONS_METADATA` exists from Nest 12.2.0 only; a named import would
+ * fail to link on 12.0/12.1, which the `^12.0.0` peer range admits.
+ */
+const sseOptionsMetadata: unknown = Reflect.get(
+  nestConstants,
+  'SSE_OPTIONS_METADATA',
+);
+const nestInvocationMetadata: readonly string[] = [
   GUARDS_METADATA,
   PIPES_METADATA,
   INTERCEPTORS_METADATA,
@@ -249,9 +257,9 @@ const nestInvocationMetadata = [
   REDIRECT_METADATA,
   RENDER_METADATA,
   SSE_METADATA,
-  SSE_OPTIONS_METADATA,
+  ...(typeof sseOptionsMetadata === 'string' ? [sseOptionsMetadata] : []),
   VERSION_METADATA,
-] as const;
+];
 function hasInvocationMetadata(
   type: Type<object>,
   name: string,

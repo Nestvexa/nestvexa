@@ -44,6 +44,7 @@ prove it. Proposing a new one is described in [governance](../../GOVERNANCE.md#d
 | [0036](0036-client-feature-chunks.md)                         | On-demand Live client feature chunks, per-chunk budgets and SRI import map  |
 | [0037](0037-server-state-references-and-read-only-refresh.md) | Server state references instead of signed snapshots; read-only refresh      |
 | [0038](0038-no-precommit-hooks.md)                            | No precommit hooks; CI enforces formatting, linting and policy              |
+| [0039](0039-package-layout-deviations.md)                     | Package layout: folded packages and no `apps/playground`                    |
 
 ## Writing an ADR
 

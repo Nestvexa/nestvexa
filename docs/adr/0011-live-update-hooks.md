@@ -43,6 +43,21 @@ instance hook fields fail explicitly. Async hooks can still hang without a futur
 execution deadline; no server cancellation or complete dispose/error lifecycle is
 advertised by this slice.
 
+## Compatibility consequences
+
+- `boot`, `beforeUpdate` and `afterUpdate` are reserved member names on Live
+  components, typed by the exported `LiveLifecycleHooks` and
+  `LiveUpdateContext`. Older alpha members with those names must be renamed (see
+  "Compatibility and evidence" below).
+- The ordering above (admission and whole-batch validation first, then
+  before-hook, assignment and after-hook per field in payload order) and token
+  revocation after a failed hook are documented behaviour; changing them needs a
+  changeset and migration note ([ADR 0008](0008-compatibility-and-upgrades.md)).
+- The hooks add no wire fields, browser modules or dependency versions.
+- Not promised: cancellation of hook work or rollback of service effects. This
+  slice adds no deadline; `@LiveComponent({ timeoutMs })` later bounds hooks
+  and actions ([ADR 0031](0031-live-protocol-evolution-and-action-replay.md)).
+
 ## Compatibility and evidence
 
 This is an intentional pre-1.0 reserved-name change: rename older alpha

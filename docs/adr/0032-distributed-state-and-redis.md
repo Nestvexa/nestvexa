@@ -267,3 +267,28 @@ out), so configuring Redis this way shares presence across replicas without
 a separate step. `examples/distributed-live` uses it. A future major can
 still remove the `RespRealtimeBroker` export from `@nestvexa/realtime`
 after a deprecation cycle.
+
+## Compatibility consequences
+
+- `LiveStateStore` is a public structural contract: any object with `create`,
+  `peek`, `transaction`, `revoke`, `delete` and `close` is accepted, and must
+  keep the semantics listed in decision 1 (the repository's
+  `tests/live-store-contract.test.ts` is the reference suite). `close()`
+  replaced the shutdown-time `clear()`, so a custom store written against the
+  earlier shape needs a `close()` method.
+- `@nestvexa/realtime-redis` needs Redis 6.2+ over RESP2 and is tested against
+  Redis 7 standalone with a single primary. Redis Cluster is not supported, and
+  the package README lists no Sentinel discovery and no tested failover.
+- Stored records carry a format version (`v: 1`) and are validated on read; a
+  record that fails validation is treated as missing state, never misread.
+- The documented distributed import is `RedisRealtimeBroker` from
+  `@nestvexa/realtime-redis/realtime`. `RespRealtimeBroker` stays exported from
+  `@nestvexa/realtime`; removing it is reserved for a future major after a
+  deprecation cycle.
+- The WebSocket path (`<endpoint>/ws`), JSON message format and close codes
+  (4000, 4003) are documented in the realtime guide, and the browser transport
+  of the same release relies on them.
+- Not promised: durable or exactly-once event delivery and event replay across
+  replicas. Sharing an HTTP server with a host `@WebSocketGateway` is tested
+  with Nest's `WsAdapter` only (round 10 amendment); a Socket.IO adapter on
+  the same server is untested.

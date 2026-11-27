@@ -31,6 +31,7 @@ export { configureNestvexa, registerViewEngine } from './mvc.module.js';
 export type {
   ConfigureNestvexaOptions,
   NestvexaErrorPageOptions,
+  RegisterViewEngineOptions,
   ViewEngineBridge,
 } from './mvc.module.js';
 export { NestvexaBrowserService } from './browser.module.js';

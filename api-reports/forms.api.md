@@ -325,10 +325,42 @@ interface FormRedirect {
     readonly statusCode: 303;
 }
 
+// FormsAdapterName
+type FormsAdapterName = 'zod' | 'class-validator' | 'custom';
+
 // FormSchemaIssue
 interface FormSchemaIssue {
     readonly path: readonly PathSegment[];
     readonly message: string;
+}
+
+// FormsFeatureCapability
+type FormsFeatureCapability = {
+    readonly supported: true;
+    readonly degraded?: string;
+} | {
+    readonly supported: false;
+    readonly reason: string;
+};
+
+// FormsFeatureOptions
+interface FormsFeatureOptions {
+    readonly name?: string;
+    readonly adapters?: readonly FormsAdapterName[];
+    readonly views?: readonly string[];
+    readonly live?: boolean;
+    readonly drafts?: DraftStore;
+    readonly submissions?: SubmissionLedger;
+}
+
+// FormsFeatureRegistry
+interface FormsFeatureRegistry {
+    registerFeature(feature: {
+        readonly name: string;
+        readonly package: string;
+        readonly views: readonly string[];
+        readonly capabilities: Readonly<Record<string, FormsFeatureCapability>>;
+    }): void;
 }
 
 // FormSnapshot
@@ -487,6 +519,9 @@ declare function pushFlash(request: object, message: string): void;
 
 // recordSubmit
 declare function recordSubmit(meta: FormMeta): FormMeta;
+
+// registerFormsFeature
+declare function registerFormsFeature(registry: FormsFeatureRegistry, options?: FormsFeatureOptions): void;
 
 // removeItem
 declare function removeItem(list: readonly FormValue[], index: number): FormValue[];

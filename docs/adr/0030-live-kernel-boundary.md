@@ -92,6 +92,25 @@ helpers (`kernel.ts` in each package) are duplicated on purpose instead of addin
 shared dependency; Live, uploads and realtime use the same binding-scoping function so a
 Live-signed realtime token verifies when both enable `kernelIdentity`.
 
+## Compatibility consequences
+
+- `@nestvexa/live` works without `@nestvexa/core`: it depends on
+  `@nestvexa/views` and the Nest peers, and `LiveModule.register` accepts any
+  views adapter. Adding a `live → core` edge would change what standalone Live
+  users install, so it needs an amendment to this ADR and a changeset.
+- The kernel integration is structural. `policies`, `requestContext`,
+  `kernelIdentity` and `featureRegistry` accept any object with the documented
+  methods, so the kernel and the transports agree on method shapes, not on
+  shared classes. The 2026-11-14 contract changes
+  (`verify(request, subject?, token?)` and
+  `authorize(subject, resource, action, request?)`) were additive.
+- `kernelIdentity` is opt-in, and the umbrella passes it to Live only with
+  `kernelIdentity: true`, so existing applications keep their bindings until
+  they enable it.
+- Not promised: kernel features for standalone Live. Without the structural
+  options a Live-only host gets no shared policy registry, kernel identity or
+  `NestvexaRegistry` entry.
+
 ## Evidence
 
 - [Kernel integration tests](../../tests/kernel-integration.test.ts): Live and uploads

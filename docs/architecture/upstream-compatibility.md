@@ -1,8 +1,268 @@
 # Upstream compatibility
 
-Research performed **2026-10-24**; implementation reconciliation **2026-10-29**; registry snapshots **2026-11-05** and **2026-11-14**. Registry metadata establishes available versions, not runtime compatibility. The lockfile and executed test reports determine the tested matrix. No optional renderer is supported merely because its documentation was read. Checkpoint calendar dates follow Africa/Cairo; verification timestamps remain UTC.
+Research performed **2026-10-24**; implementation reconciliation **2026-10-29**; registry snapshots **2026-11-05**, **2026-11-14** and **2026-11-27** (the last with a re-read of the NestJS, Livewire 4, Inertia v3, OWASP and npm documentation). Registry metadata establishes available versions, not runtime compatibility. The lockfile and executed test reports determine the tested matrix. No optional renderer is supported merely because its documentation was read. Checkpoint calendar dates follow Africa/Cairo; verification timestamps remain UTC.
 
-## Registry snapshot (2026-11-14, after rounds 2–4)
+## Research refresh (2026-11-27)
+
+On **2026-11-27** the registry was queried again (`npm view <package> version`,
+`npm view @nestjs/core versions time`) and the upstream pages below were
+re-read with a web fetch the same day. Each note records what the page says,
+then what Nestvexa does about it. Pages that could not be fetched are listed
+as such; nothing here is filled in from memory. **Locked** is the version in
+`pnpm-lock.yaml` at this snapshot; rounds 5–10 upgraded none of these.
+
+### Registry snapshot
+
+| Upstream                       | Locked           | Registry latest (2026-11-27)                 | Assessment                                                                                                     |
+| ------------------------------ | ---------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Node.js                        | 22.x / 24.x (CI) | 22.23.5, 24.22.3, 26.13.1 (nodejs.org index) | `engines` stays `^22.13.0 \|\| ^24.0.0`; Node 26 unrun.                                                        |
+| `@nestjs/core`                 | 12.2.0           | 12.6.3                                       | Kernel groups also run on 12.0.0 and the newest 12.x (`nest-matrix`); everything else on 12.2.0 only.          |
+| `fastify`                      | 5.12.7           | 5.12.8                                       | Newer release untested.                                                                                        |
+| `express`                      | 5.3.0            | 5.3.0                                        | Current.                                                                                                       |
+| `@inertiajs/core`              | 3.10.0           | 3.11.0                                       | Newer release untested.                                                                                        |
+| `@inertiajs/react`             | 3.10.0           | 3.11.0                                       | Newer release untested.                                                                                        |
+| `vite`                         | 8.3.5            | 8.4.0                                        | Newer release untested.                                                                                        |
+| `@vitejs/plugin-react`         | 6.1.2            | 6.3.0                                        | Newer release untested.                                                                                        |
+| `@vitejs/plugin-vue`           | 6.0.10           | 6.0.11                                       | Newer release untested.                                                                                        |
+| `@sveltejs/vite-plugin-svelte` | 7.3.1            | 7.3.2                                        | Newer release untested.                                                                                        |
+| `react`                        | 19.3.1           | 19.3.1                                       | Current.                                                                                                       |
+| `vue`                          | 3.5.44           | 3.5.46                                       | Newer release untested.                                                                                        |
+| `svelte`                       | 5.57.3           | 5.59.2                                       | Newer release untested.                                                                                        |
+| `@alpinejs/csp`                | 3.17.5           | 3.17.5                                       | Current.                                                                                                       |
+| `handlebars`                   | 4.7.10           | 4.7.10                                       | Current.                                                                                                       |
+| `ejs`                          | 7.0.2            | 7.0.2                                        | Current.                                                                                                       |
+| `pug`                          | 3.0.4            | 3.0.4                                        | Current.                                                                                                       |
+| `nunjucks`                     | 3.2.4            | 3.2.4                                        | Current.                                                                                                       |
+| `typescript`                   | 6.0.3            | 7.0.2                                        | Still held on 6.0: `typescript-eslint@8.74.0` declares `typescript >=4.8.4 <6.1.0`.                            |
+| `typescript-eslint`            | 8.72.0           | 8.74.0                                       | Newer release untested.                                                                                        |
+| `eslint`                       | 10.13.0          | 10.16.0                                      | Newer release untested.                                                                                        |
+| `vitest`                       | 5.0.5            | 5.1.2                                        | Newer release untested.                                                                                        |
+| `@playwright/test`             | 1.64.1           | 1.65.1                                       | An upgrade changes the tested browser builds ([policy](../reference/compatibility.md#browser-support-policy)). |
+| `prettier`                     | 3.9.10           | 3.10.1                                       | Newer release untested.                                                                                        |
+| `tsx`                          | 4.23.15          | 4.23.15                                      | Current.                                                                                                       |
+| `esbuild`                      | 0.28.2           | 0.28.2                                       | Build tooling; older copies in the lockfile come from other tools.                                             |
+| `zod`                          | 4.6.7            | 4.6.7                                        | Current.                                                                                                       |
+| `class-validator`              | 0.15.1           | 0.15.1                                       | Current.                                                                                                       |
+| `busboy`                       | 1.6.0            | 1.6.0                                        | Current.                                                                                                       |
+| `express-session`              | 1.19.0           | 1.19.0                                       | Current.                                                                                                       |
+| `ws`                           | 8.22.0 / 8.22.1  | 8.23.0                                       | Both resolved in the lockfile (optional WebSocket peer).                                                       |
+| `marked`                       | 18.1.3           | 18.3.0                                       | Newer release untested.                                                                                        |
+| `markdownlint-cli2`            | 0.24.2           | 0.24.2                                       | Current.                                                                                                       |
+| `@axe-core/playwright`         | 4.14.0           | 4.14.1                                       | Newer release untested.                                                                                        |
+| `@changesets/cli`              | 3.0.3            | 3.0.3                                        | Current.                                                                                                       |
+
+NestJS 12.x stable releases on the registry: 12.0.0–12.0.4, 12.1.0–12.1.3,
+12.2.0, 12.3.0–12.3.3, 12.4.0–12.4.2, 12.5.0–12.5.1 and 12.6.0–12.6.3 (23
+releases; 12.0.0 published 2026-08-27, 12.6.3 on 2026-11-26). The new
+`nest-matrix` CI job runs the kernel test groups on the oldest and the newest
+of them ([compatibility](../reference/compatibility.md#nestjs-matrix-job)). Its
+first local run on **12.0.0** failed to build: `@nestvexa/live` imported
+`SSE_OPTIONS_METADATA` from `@nestjs/common/constants`, which exists from
+12.2.0 only (checked in the 12.0.0, 12.0.4, 12.1.0, 12.1.3 and 12.2.0
+tarballs). The import is now read from the constants namespace; the rerun
+result is recorded in the [round 10 kernel report](../implementation/agent-reports/kernel-round10.md).
+
+### NestJS 12
+
+Pages read: [dynamic modules](https://docs.nestjs.com/fundamentals/dynamic-modules),
+[validation](https://docs.nestjs.com/techniques/validation),
+[pipes](https://docs.nestjs.com/pipes),
+[exception filters](https://docs.nestjs.com/exception-filters),
+[CSRF](https://docs.nestjs.com/security/csrf),
+[cookies](https://docs.nestjs.com/techniques/cookies),
+[testing](https://docs.nestjs.com/fundamentals/testing),
+[controllers](https://docs.nestjs.com/controllers) (sub-domain routing),
+[global prefix](https://docs.nestjs.com/faq/global-prefix),
+[versioning](https://docs.nestjs.com/techniques/versioning) and the
+[release notes](https://github.com/nestjs/nest/releases). The MVC page
+(`/techniques/mvc`) could not be fetched in this session.
+
+- **Dynamic modules.** The page names `register()`, `forRoot()` and
+  `forFeature()` (and their `*Async` forms) as conventions and documents
+  `ConfigurableModuleBuilder`; async options take exactly one of `useFactory`,
+  `useClass` or `useExisting`. Nestvexa modules follow the `forRoot`/
+  `forRootAsync`/`register(Async)` names with `useFactory` + `inject`
+  (`CoreModule`, `NestvexaModule`, `LiveModule`, `ActionsModule`,
+  `UploadsModule`, `I18nModule`, `DevtoolsModule`); they do not use
+  `ConfigurableModuleBuilder` and do not offer `useClass`/`useExisting`.
+- **Validation pipes.** `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`,
+  `transform`, ...) and, on the same page, `StandardSchemaValidationPipe` for
+  Zod/Valibot/ArkType. Pipes run immediately before the handler, and a pipe
+  that throws prevents the handler from running. Live actions and server
+  actions are generated controller routes, so host pipes apply
+  ([ADR 0003](../adr/0003-nest-execution-pipeline.md),
+  `tests/live-pipeline.test.ts`, `tests/actions-http.test.ts`);
+  `@nestvexa/forms` adds its own `FormValidationPipe` and `actionSchema`
+  instead of depending on `ValidationPipe`.
+- **Exception filters.** Method, controller and global scope; `useGlobalFilters`
+  does not cover gateways or hybrid apps; a catch-all `@Catch()` filter that
+  replies through `HttpAdapterHost` works on Express and Fastify. The page also
+  notes an http-errors handling change "Starting with NestJS v12.2".
+  `NestvexaExceptionFilter` and `ViewErrorPageFilter` are catch-all filters
+  that reply through the HTTP adapter (`tests/core-kernel.test.ts`,
+  `tests/views-error-pages.test.ts`); the 12.2 http-errors change has not been
+  checked against them on 12.0/12.1.
+- **CSRF and cookies.** The CSRF page presents `csrf-csrf` (Express) and
+  `@fastify/csrf-protection` (Fastify), and states that since Nest 12.1 a
+  built-in `enableCsrfProtection()` needs no extra package. The cookies page
+  says Nest supports cookies out of the box from 12.1 (`@Cookies()`,
+  `@SignedCookies()`, a `cookies` app option), keeps `cookie-parser` and
+  `@fastify/cookie` working, and notes that on Fastify `@SignedCookies()`
+  needs `cookies.secret`. Nestvexa does not use either built-in: Live,
+  actions and uploads verify their own CSRF token plus an exact `Origin`, and
+  examples keep `express-session`/`@fastify/session`. Using
+  `enableCsrfProtection()` together with Nestvexa is untested.
+- **Testing.** `Test.createTestingModule().compile()`, `createNestApplication()`
+  followed by `init()`, `overrideProvider` and friends, and Fastify's
+  `app.inject()` after `getInstance().ready()`. The Nestvexa suites use exactly
+  this API on both platforms; `@nestvexa/live/testing` and
+  `@nestvexa/inertia/testing` build on it.
+- **Sub-domain routing.** `@Controller({ host })` with `@HostParam()`. The page
+  warns "Since Fastify does not support nested routers, use the default Express
+  adapter or the Node adapter". Observed on Nest 12.2.0 with
+  `@nestjs/platform-fastify` (`tests/proxy-host-routing.test.ts`): the host
+  filter does match on Fastify, and a request for another host gets 404 (500,
+  "HTTP adapter does not support filtering on host", on Nest 12.0.0) instead of
+  falling through to another route on the same path, so routes that
+  share a path across hosts need Express. Nestvexa's own routes are
+  host-neutral ([reverse proxies](../deployment/reverse-proxy.md#host-routing)).
+- **Global prefix and versioning.** `setGlobalPrefix` with `exclude` (wildcards
+  via path-to-regexp; exclusions match without the URI version segment), and
+  four versioning types (URI default with a `v` prefix, header, media type,
+  custom; Express custom extractors must return a single version). Covered by
+  the existing prefix and URI-versioning tests (`tests/live.test.ts`,
+  `tests/assets.test.ts`, `tests/umbrella-live.test.ts`); header, media-type
+  and custom versioning of Nestvexa routes are untested.
+- **Releases 12.3–12.6.** The release page shows behaviour-change sections in
+  several releases and no item labelled breaking. Read verbatim: 12.6.3 makes
+  route-conflict detection match paths the way the router does; 12.6.1 states
+  that "Since `@fastify/middie` 9.3.7 (`@nestjs/platform-fastify` 12.6.0), the
+  Fastify adapter needs Node.js 20.19+ or 22.12+" (inside Nestvexa's
+  `^22.13.0 || ^24.0.0`); 12.6.0 infers the application type from the adapter
+  in `NestFactory.create()`. The 12.4/12.5 notes were only summarised by the
+  fetch, so they are not recorded here.
+
+### Livewire 4 (behaviour inspiration only)
+
+Pages read: [components](https://livewire.laravel.com/docs/4.x/components),
+[forms](https://livewire.laravel.com/docs/4.x/forms),
+[islands](https://livewire.laravel.com/docs/4.x/islands),
+[navigate](https://livewire.laravel.com/docs/4.x/navigate),
+[morphing](https://livewire.laravel.com/docs/4.x/morphing),
+[CSP](https://livewire.laravel.com/docs/4.x/csp),
+[security](https://livewire.laravel.com/docs/4.x/security),
+[nesting](https://livewire.laravel.com/docs/4.x/nesting),
+[uploads](https://livewire.laravel.com/docs/4.x/uploads),
+[synthesizers](https://livewire.laravel.com/docs/4.x/synthesizers),
+[testing](https://livewire.laravel.com/docs/4.x/testing) and the
+[releases](https://github.com/livewire/livewire/releases) (latest shown:
+v4.4.10, dated 24 Nov, year not shown). Nestvexa is not wire- or
+source-compatible with Livewire; these notes record where the behaviour
+differs.
+
+| Topic        | Livewire 4 (as documented)                                                                                                                                                              | Nestvexa                                                                                                                                                                                                                                                        |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Components   | PHP classes with public properties sent to the browser; protected properties are never sent; `mount()` runs once; props are not reactive by default; computed values cache per request. | Decorated classes; only `@State` fields exist in state, held server-side behind opaque references ([ADR 0037](../adr/0037-server-state-references-and-read-only-refresh.md)); `@Computed` caches per instance ([ADR 0014](../adr/0014-computed-evaluation.md)). |
+| Security     | Snapshots carry a checksum; `#[Locked]` blocks client writes; action parameters must be authorized in the action; persistent middleware re-runs on later requests.                      | No client-held state to checksum; every action passes the registration's `authorize` policy and the host Nest pipeline (guards re-run per request); writable paths are declared ([ADR 0006](../adr/0006-security-and-trust-boundaries.md)).                     |
+| Forms        | Form objects; `.live`/`.blur` real-time validation keeps the old value on failure.                                                                                                      | `@nestvexa/forms` schema adapters with per-field and submit validation in Live ([ADR 0022](../adr/0022-forms-and-validation.md)).                                                                                                                               |
+| Islands      | `@island` regions of one component re-render alone.                                                                                                                                     | "Islands" means framework islands (React/Vue/Svelte) instead; partial re-render is per component and nested component ([ADR 0021](../adr/0021-nested-components-and-events.md)).                                                                                |
+| Navigate     | Background fetch, swap of title and body, `@persist`, prefetch on mousedown (`.hover` after 60 ms), `data-navigate-once`/`-track` scripts.                                              | `nv:navigate` in the client ([reference](../reference/nv-navigate.md)); compare there before assuming the same script and prefetch rules.                                                                                                                       |
+| Morphing     | Tree walk with look-ahead and injected morph markers; `wire:key` in loops; `wire:replace` to opt out.                                                                                   | Keyed morph in `@nestvexa/client` with ownership and focus rules ([ADR 0004](../adr/0004-renderers-and-islands.md)).                                                                                                                                            |
+| CSP          | A CSP-safe build restricts complex expressions, template literals and dynamic property access, and Alpine switches to its CSP evaluator.                                                | The umbrella ships `@alpinejs/csp` (see the Alpine contract note below).                                                                                                                                                                                        |
+| Nesting      | `wire:key` per child; `#[Reactive]` props; events with `#[On]` or `$parent`.                                                                                                            | Server-mounted children, `@Reactive`/`@Modelable`, browser-routed events ([ADR 0021](../adr/0021-nested-components-and-events.md)).                                                                                                                             |
+| Uploads      | Temporary `livewire-tmp/` disk or S3; signed preview URLs for images only; default rule `file\|max:12288`; throttled endpoint; S3 cleanup after 24 hours.                               | `@nestvexa/uploads` purposes with type allowlists, quotas, temporary tokens and optional scanning ([ADR 0023](../adr/0023-uploads-and-storage.md)).                                                                                                             |
+| Synthesizers | `match`/`dehydrate`/`hydrate` with a type key in the payload.                                                                                                                           | State synthesizers in `@nestvexa/live`; state stays server-side behind opaque references.                                                                                                                                                                       |
+| Testing      | `Livewire::test()->set()->call()->assertSet()...`.                                                                                                                                      | `@nestvexa/live/testing` over the Nest testing module.                                                                                                                                                                                                          |
+
+### Inertia v3
+
+Pages read: [protocol](https://inertiajs.com/docs/v3/core-concepts/the-protocol),
+[history encryption](https://inertiajs.com/docs/v3/security/history-encryption),
+[once props](https://inertiajs.com/docs/v3/data-props/once-props),
+[code splitting](https://inertiajs.com/docs/v3/advanced/code-splitting),
+[upgrade guide](https://inertiajs.com/docs/v3/getting-started/upgrade-guide) and the
+[releases](https://github.com/inertiajs/inertia/releases).
+
+- **Protocol.** The page lists the page-object fields `component`, `props`,
+  `url`, `version`, `encryptHistory`, `clearHistory`, `preserveBigIntegers`,
+  `preserveFragment`, `mergeProps`, `prependProps`, `deepMergeProps`,
+  `matchPropsOn`, `scrollProps`, `deferredProps`, `rescuedProps`,
+  `sharedProps`, `onceProps`, `liveProps` and `flash`; the request headers
+  `X-Inertia`, `X-Inertia-Version`, `X-Inertia-Partial-Component`,
+  `X-Inertia-Partial-Data`, `X-Inertia-Partial-Except`, `X-Inertia-Reset`,
+  `X-Inertia-Error-Bag`, `X-Inertia-Infinite-Scroll-Merge-Intent` and
+  `X-Inertia-Except-Once-Props`; and the response headers `X-Inertia`,
+  `X-Inertia-Location`, `X-Inertia-Redirect` and `X-Inertia-Version`. The
+  server adapter's golden tests (`tests/inertia-golden.test.ts`) pin the
+  fields it emits against inertia-laravel v3.6.0 vectors; fields in this list
+  that `@nestvexa/inertia` does not produce (for example `liveProps`,
+  `rescuedProps`, `preserveFragment`) are not supported, and
+  `X-Inertia-Redirect` has not been compared with the adapter.
+- **Upgrade guide (v2 → v3).** Initial page data must be in a
+  `<script type="application/json">` element (the `data-page` attribute is no
+  longer supported); head elements use `data-inertia`; `clearHistory` and
+  `encryptHistory` appear only when `true`. The adapter already renders the
+  script element, and its page type only carries `clearHistory: true` /
+  `encryptHistory: true` (`packages/inertia/src/page.ts`,
+  `tests/inertia-golden.test.ts`).
+- **History encryption.** The browser encrypts history state with the Crypto
+  API in secure contexts only; clearing history rotates the key so old entries
+  re-fetch. The server's part is the `encryptHistory`/`clearHistory` flags.
+- **Once props.** The client remembers once props and later requests exclude
+  them; an explicit partial reload always resolves them; an expiry refreshes
+  them on a later visit. The page does not name the header or field; the
+  protocol page lists `onceProps` and `X-Inertia-Except-Once-Props`
+  (`tests/inertia-share-once.test.ts` covers the adapter).
+- **Code splitting.** Needs nothing from the server except, optionally,
+  passing the current page component to the asset tags for preloading.
+- **Releases.** Page 1 lists v3.6.1 to v3.11.0 (v3.11.0 dated 02 Nov, v3.10.0
+  30 Oct; no year shown) and labels nothing breaking. Titles that touch the
+  wire: v3.7.1 "Escape `<` in the initial page JSON", v3.8.0 BigInt support,
+  v3.9.1 "Only send the XSRF token header to same-origin URLs" and v3.10.0
+  `QUERY` method support. Browser runs still use 3.10.0; 3.11.0 is untested.
+
+### OWASP
+
+[ASVS](https://asvs.owasp.org/): the stable release is still **5.0.0**,
+published 30 May 2025; no newer version is announced. Cheat sheets read:
+
+| Cheat sheet                                                                                                              | What it asks for (summary of headings)                                                                                                                       | Where Nestvexa stands                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [XSS prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)        | Framework auto-escaping and its escape hatches; output encoding per context; no variables in `<script>`, comments or CSS; sanitize user HTML with a library. | Escape by default and `SafeHtml` as the only escape hatch ([ADR 0006](../adr/0006-security-and-trust-boundaries.md)); JSON in scripts is escaped (Inertia, islands context). No HTML sanitizer is bundled.     |
+| [CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) | Built-in protection first; synchronizer token or signed double-submit cookie; Fetch Metadata (`Sec-Fetch-Site`); origin checks and `SameSite` as layers.     | Session-bound token plus exact `Origin` on Live, actions and uploads (`tests/live-security.test.ts`, `tests/actions-http.test.ts`, `tests/proxy-host-routing.test.ts`). `Sec-Fetch-Site` is not checked.       |
+| [File upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)                               | Extension allowlist; `Content-Type` is untrusted; server-generated names; storage off the webroot or another host; size limits; content scanning.            | Purpose allowlists checked by extension, declared MIME and magic bytes, 256-bit random names on disk, quotas and a scanner hook ([ADR 0023](../adr/0023-uploads-and-storage.md)).                              |
+| [Session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)                 | `Secure`, `HttpOnly`, `SameSite`; renew the ID on privilege change; idle and absolute timeouts.                                                              | Sessions are host-owned. The examples set `httpOnly`, `sameSite` and production `secure`; ID rotation and timeouts are the host's ([reverse proxies](../deployment/reverse-proxy.md) for `secure` behind TLS). |
+| [Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)                           | Least privilege; deny by default; check on every request; enforce on the server.                                                                             | Live, actions and uploads require an `authorize` policy and run it per request; realtime authorizes each channel at subscribe and on revalidation ([ADR 0009](../adr/0009-realtime-backpressure.md)).          |
+| [NPM security](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html)                             | Enforce the lockfile (`npm ci`); ignore run-scripts; 2FA; keep secrets out of tarballs with `files` and `--dry-run`.                                         | `--frozen-lockfile` in CI, install scripts allowed for `esbuild` only, `minimumReleaseAge`, `files` allowlists checked by `tests/package-metadata.test.ts` and `scripts/pack.mjs`. 2FA is an owner action.     |
+
+An independent review against ASVS remains an owner action; this table is not
+one.
+
+### npm publishing
+
+Pages read: [package.json](https://docs.npmjs.com/cli/v11/configuring-npm/package-json),
+[provenance](https://docs.npmjs.com/generating-provenance-statements) and
+[trusted publishing](https://docs.npmjs.com/trusted-publishers).
+
+- **Manifest fields.** `exports` restricts entry points to those it defines;
+  `engines` is advisory unless the installer sets `engine-strict`;
+  `publishConfig` overrides tag, registry or access at publish time;
+  `package.json`, README, LICENSE, `main` and `bin` files are always included.
+  The page says npm sets the top-level `maintainers` field from the publishing
+  account, and does not mention `sideEffects` (a bundler convention).
+  `tests/package-metadata.test.ts` checks the fields on every package.
+- **Provenance.** Needs a cloud CI provider on a hosted runner (GitHub Actions
+  or GitLab CI/CD), npm 9.5.0 or later and a public `repository` field that
+  matches the publishing repository (case-sensitive).
+- **Trusted publishing.** OIDC from GitHub Actions, GitLab CI/CD or CircleCI
+  (cloud runners only), npm 11.5.1 or later and Node 22.14.0 or later;
+  provenance is generated automatically for GitHub Actions and GitLab from a
+  public repository. `release.yml` publishes from GitHub Actions on Node 24
+  with `npm@11.21.2`, `id-token: write` and `--provenance`, and every manifest
+  declares `git+https://github.com/Nestvexa/nestvexa.git`. Publication itself
+  is an owner action.
+
+## Registry snapshot (2026-11-14, after rounds 2–4, historical)
 
 On **2026-11-14** each upstream below was compared with the registry `latest` tag
 (`npm view <package> version`; Node lines from `https://nodejs.org/dist/index.json`).
@@ -123,6 +383,8 @@ The [context and observers checkpoint](../implementation/context-and-observers-h
 All registry observations above came from actual `pnpm view <package> version engines peerDependencies --json` or equivalent version/dependency queries in this implementation session. Installed versions must be read from `pnpm-lock.yaml` after installation; this research table does not override it.
 
 ## Contracts checked before implementation
+
+These notes date from the original research; the [2026-11-27 refresh](#research-refresh-2026-11-27) adds the later reading.
 
 - **Nest MVC:** retain controller `@Render` and configure its HTTP adapter using public APIs. Express and Fastify configure views differently. [Official MVC documentation](https://docs.nestjs.com/techniques/mvc).
 - **Nest scopes and execution:** request providers have request lifetime; arbitrary method invocation is not a Nest route pipeline. Metadata presence cannot establish guards, pipes, interceptors or filters execution. Generated routes or documented public integration must be exercised with real requests. [Injection scopes](https://docs.nestjs.com/fundamentals/injection-scopes), [execution context](https://docs.nestjs.com/fundamentals/execution-context).

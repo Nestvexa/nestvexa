@@ -19,6 +19,8 @@ export {
   tagChannel,
   type CacheConfig,
   type CacheEvent,
+  type CacheFeatureCapability,
+  type CacheFeatureRegistry,
   type CacheInstrumentation,
   type CacheLockOptions,
   type CacheLookup,

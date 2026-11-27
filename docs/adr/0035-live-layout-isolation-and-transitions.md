@@ -84,6 +84,16 @@ Nestvexa leaves to other layers:
   admission and partial-failure semantics, ADR 0031), the isolation question
   reopens and this ADR must be amended first.
 
+## Compatibility consequences
+
+`ComponentOptions` (`name`, `view`, `children`, `lazy`, `placeholder`,
+`timeoutMs`) and the decorators Live exports are the public surface; `layout`,
+`isolated`, `@Layout` and `@Transition` are not part of it. As the previous
+section states, adding one later is an opt-in, non-breaking addition. Code that
+passes `layout` or `isolated` at runtime today relies on them being ignored,
+which is not promised once a release defines them. Applications ported from
+Livewire follow the [migration guide](../migration/from-livewire.md) instead.
+
 ## Evidence
 
 - `tests/live-optional-decorators.test.ts`: the decorators that do ship

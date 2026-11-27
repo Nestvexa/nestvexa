@@ -74,3 +74,22 @@ Some libraries break when two copies load in one process or one document:
   (DX-030).
 - **Known gap:** there is no automated bundle-duplication analysis for SPA or island
   builds (INERT-018, ISLAND-012).
+
+## Compatibility consequences
+
+- The declared peer ranges are the consumer-facing promise to try, not test
+  evidence: `@nestjs/*` `^12.0.0`, `reflect-metadata` `^0.2.2`, `rxjs` `^7.8.x`
+  and the frontend peers listed above. The combinations actually run are those
+  in the [compatibility reference](../reference/compatibility.md).
+- Narrowing a peer range or dropping a peer major is a breaking change and needs
+  a changeset and a migration note
+  ([ADR 0008](0008-compatibility-and-upgrades.md),
+  [versioning policy](../release/versioning-and-deprecation.md)); widening one
+  needs a CI leg that runs it first.
+- Turning a host framework into a bundled dependency would break singleton
+  identity and is excluded by this decision.
+- The umbrella serves exactly one `@nestvexa/client`, `@nestvexa/alpine` and
+  `@alpinejs/csp` 3.17.5; a host-owned Alpine must be 3.17.x
+  ([Alpine package README](../../packages/alpine/README.md)).
+- Not promised: detection of duplicate Nest, React, Vue or Svelte copies, or of
+  peer versions outside their ranges (see the gaps above).

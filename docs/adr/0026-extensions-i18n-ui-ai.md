@@ -197,3 +197,26 @@ guard. The memory replay store is per process. Routes bridged with
 deduplication; add `guard.check()` in front of them to also enforce the scope
 header. There is still no service worker, so a page must be open (and the queue
 created) for replay to happen. See the [offline guide](../guides/offline.md).
+
+## Compatibility consequences
+
+- Each extension (`@nestvexa/i18n`, `ui`, `ai`, `flags`, `offline`, and `mail`
+  from the amendment) is opt-in and is not a dependency of `nestvexa` or any
+  framework package (`scripts/boundaries.mjs`), so omitting or upgrading one does
+  not change the default install. They share the coordinated release version of
+  the other packages.
+- The optional browser modules are served by the host and are not in the
+  content-addressed core asset catalog. Nothing pins them to the server
+  package's version; the host must serve the file from the same release.
+- The UI kit's helper names, hash arguments and `data-nv-ui-*` attributes are
+  its public contract ([UI kit README](../../packages/ui/README.md)), and it
+  needs the HBS engine's `registerHelpers()` API and `this` forwarding.
+- No new wire protocol was added: AI uses the text-stream transport and flags
+  use Nest guards and Live policies, so they follow those contracts. The
+  offline queue's documented codes (`OFFLINE_*`) and the
+  `x-nestvexa-offline-replayed` header are public surface; stored queue entries
+  use the `nv-queue:v1:` prefix and are revalidated on read, so a record that
+  fails validation is dropped, not sent.
+- Not promised: shared stores for AI conversations, approvals, flag rules or
+  offline replay across instances (in-process by default), ICU beyond the
+  documented subset, a bundled AI provider, and a service worker.

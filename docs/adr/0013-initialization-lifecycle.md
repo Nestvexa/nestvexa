@@ -39,6 +39,19 @@ document size or server business work. Existing per-component queue and transpor
 deadlines still apply. Host authorization and request isolation remain mandatory;
 no state is shared between sessions by this browser mechanism.
 
+## Compatibility consequences
+
+- `nv:init` is client-only. It dispatches a registered action through the
+  ordinary serial queue and adds no wire field, initialization route or
+  dependency, so a server that already serves the action needs no change.
+- The attempt bound is the `maxInitializations` client option (64 by default,
+  an integer from 1 through 1,000; [`nv:init` reference](../reference/nv-init.md)).
+- Attempts are per registration and never retried, but explicit disposal and
+  remount can run the action again. Effects that must happen once need
+  server-side idempotency.
+- Not promised: completion of asynchronous host work before dispatch, or
+  durable exactly-once initialization.
+
 ## Failure modes and evidence
 
 Same-turn removal, reconfiguration, invalid directives, ignored/island ownership,

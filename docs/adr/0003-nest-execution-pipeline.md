@@ -63,3 +63,18 @@ metadata-only dispatcher.
 
 Still open: parity with non-HTTP Nest transports, and third-party guards that
 depend on private metadata.
+
+## Compatibility consequences
+
+- Live actions, `_sync` and server actions are generated Nest controller
+  routes over HTTP, so host guards, pipes, interceptors, filters and request
+  scopes keep Nest's own ordering on Express and Fastify. These kernel test
+  groups also run against the oldest and newest release of the `^12.0.0` peer
+  range ([NestJS matrix job](../reference/compatibility.md#nestjs-matrix-job)).
+- The envelope split above is documented behaviour: global interceptors see
+  `{ ok, data }`, class and method interceptors see the raw return value, and
+  global filters see action errors only with `errorEnvelope: 'host'`. Changing
+  it needs a changeset and migration note
+  ([ADR 0008](0008-compatibility-and-upgrades.md)).
+- Not promised: third-party guards or extensions that read private metadata
+  keys Nestvexa does not copy, and parity with non-HTTP Nest transports.

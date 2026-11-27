@@ -136,3 +136,24 @@ lazy first renders and actions remain mutating requests.
 Evidence: `tests/live-refresh.test.ts` and `tests/live-stale-revision.test.ts`
 (Express and Fastify), `tests/client-transport-lifecycle.test.ts`,
 `tests/live-dependencies.test.ts`, `tests/browser/realtime.spec.ts`.
+
+## Compatibility consequences
+
+- `data-nv-snapshot` is an opaque server-state reference
+  ([protocol reference](../reference/live-protocol.md)); applications and custom
+  clients must not parse it, and its encoding is not part of the contract. No
+  signed snapshot format exists, so no Live state key has to be coordinated
+  across a deploy; the keys that do exist rotate as the table above describes.
+- Decision 2 changed what `x-nestvexa-resync: 1` means within
+  `nestvexa-live/1`: it used to commit at the current revision and now only
+  reads, and `commit` requests the earlier behaviour. The bundled client and
+  server ship in one coordinated version (mixed Nestvexa versions are
+  unsupported), so this is safe for them; a custom client that relied on value
+  `1` advancing the revision must send `commit`.
+- `409 REFRESH_CONFLICT` is a new error code, which the evolution rules of
+  [ADR 0031](0031-live-protocol-evolution-and-action-replay.md) count as a minor
+  change. A custom client that sends the read-only refresh should answer it with
+  one committing resync, as the bundled client does.
+- Not promised: a read-only refresh for components that copy external data into
+  `@State` in a hook; that path costs a refresh and a commit, and `@Computed`
+  keeps it read-only.

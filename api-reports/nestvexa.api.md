@@ -290,7 +290,12 @@ export { RedactionOptions } from '@nestvexa/core'; // see its report
 export { Redactor } from '@nestvexa/core'; // see its report
 export { redirectLive } from '@nestvexa/live'; // see its report
 // registerViewEngine
-declare function registerViewEngine(app: INestApplication, extension: string, engine: ViewEngineBridge): Promise<void>;
+declare function registerViewEngine(app: INestApplication, extension: string, engine: ViewEngineBridge, options?: RegisterViewEngineOptions): Promise<void>;
+
+// RegisterViewEngineOptions
+interface RegisterViewEngineOptions {
+    readonly package?: string;
+}
 
 export { renderErrorPage } from '@nestvexa/views'; // see its report
 export { Renderless } from '@nestvexa/live'; // see its report
@@ -351,6 +356,8 @@ export { ViewComposer } from '@nestvexa/views'; // see its report
 export { ViewEngineAdapter } from '@nestvexa/views'; // see its report
 // ViewEngineBridge
 interface ViewEngineBridge {
+    readonly name?: string;
+    readonly capabilities?: object;
     render(view: string, model: Record<string, unknown>): Promise<string>;
     renderFile(file: string, options: Record<string, unknown>, done: (error: Error | null, html?: string) => void): void;
     initialize?(): Promise<void>;

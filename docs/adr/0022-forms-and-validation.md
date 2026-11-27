@@ -95,3 +95,20 @@ is illustrative only. Tests: `tests/forms-*.test.ts`,
 - `actionSchema(adapter)` exposes any adapter as a `safeParseAsync` schema for
   `@nestvexa/actions`; `FormValidationPipe` is a Nest pipe. Forms and actions
   still do not import each other.
+
+## Compatibility consequences
+
+- The main entry of `@nestvexa/forms` is framework-neutral and
+  `@nestvexa/forms/live` is the only entry that imports Live, so controller-only
+  applications do not install Live. Zod (`^4`), class-validator (`^0.15`),
+  class-transformer (`^0.5.1`) and Live are optional peers; Zod is consumed
+  structurally, so its types are not in the published declarations.
+- The adapter result shape (`{ ok, value } | { ok, errors }`) and the dotted
+  error paths with `_form` are the stable contract integrations build on.
+- The decision added no protocol, route or client directive; the only change to
+  Live was the additive `describeLiveState` export. Upgrading forms therefore
+  does not change the Live wire protocol.
+- Not promised: that a given schema rule produces a client hint. Hints are
+  conservative conveniences that drop rules HTML cannot express exactly, and the
+  server result stays authoritative. The memory ledger and draft store are
+  single-process.

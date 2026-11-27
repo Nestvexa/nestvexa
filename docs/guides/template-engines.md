@@ -108,6 +108,12 @@ await registerViewEngine(
 // @Render('pages/report.ejs') renders with EJS; @Render('home') with HBS.
 ```
 
+Each registered engine appears in the kernel registry (`NestvexaRegistry`) and
+in devtools `kernel.features` as `views.<extension>`, with its adapter name as
+renderer and its `ViewCapabilities` as `views.<extension>.<capability>`.
+Register engines before `app.listen()`: once the application has bootstrapped
+the registry is sealed and `registerViewEngine` fails with `REGISTRY_SEALED`.
+
 Without the distribution, on Fastify (Nest `@Render` calls `reply.view`):
 
 ```ts
