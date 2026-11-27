@@ -59,3 +59,22 @@ purpose, operation)` policy. The umbrella only forwards a browser endpoint.
 - **AWS SDK as an optional peer**: heavy for presign/PUT/GET/HEAD/DELETE only.
 - **Base64 uploads through Live actions**: memory amplification and the 1 MiB
   Live payload limits.
+
+## Compatibility consequences
+
+- The public surface is `UploadsModule.register`/`registerAsync`,
+  `UploadsService`, the `@nestvexa/uploads/browser` uploader, the generated
+  routes under the configurable `endpoint` (default `/_nestvexa/uploads`) and
+  the closed `nv:upload*` grammar. Peers are `@nestjs/common` `^12`,
+  `reflect-metadata` and `rxjs`; `busboy` is a pinned dependency.
+- The session and chunk protocol has no version field of its own. The server
+  routes, the Live client's upload chunk and `@nestvexa/uploads/browser` must
+  come from the same release; changing a route, header or response field is a
+  breaking change that needs a changeset and a migration note.
+- Pending tokens and sessions are process-local and their files are removed on
+  shutdown, so an upload that was not finalized does not survive a restart or a
+  deploy, and multi-instance hosts need sticky routing.
+- Not promised: S3 operations beyond the documented subset (no multipart upload
+  API), or compatibility with a particular S3-compatible service beyond the AWS
+  signing vectors and the test double; real AWS, MinIO and clamd runs are
+  owner/CI steps.

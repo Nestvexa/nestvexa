@@ -80,6 +80,27 @@ Evidence: [client transport guide](../guides/client-transport.md),
 [directive matrix](../../tests/client-directive-combinations.test.ts) and the real-server
 retry in [the directive lab](../../tests/browser/directive-lab.spec.ts).
 
+## Compatibility consequences
+
+- This ADR set the evolution rules for `nestvexa-live/1` (see
+  [capability negotiation and versioning](../reference/live-protocol.md#capability-negotiation-and-versioning)):
+  additive response fields, new error codes and new capability tokens are minor;
+  removing or renaming a field, changing a status or making an optional request
+  field required is a new protocol major with a migration note and a reload
+  path. Existing codes keep their status within a major.
+- Servers ignore well-formed capability tokens they do not know, so newer
+  clients keep working against older servers within a major, and a negotiated
+  capability never changes the response of a client that did not ask for it.
+- Decision 1 changed one behaviour: malformed capability headers that the
+  exact-match check used to ignore now fail with `400 INVALID_CAPABILITIES`. A
+  custom client must send valid `name-vN` tokens.
+- The new action options keep existing behaviour by default
+  (`concurrency: 'component'`, no idempotent replay, no deadline). The exported
+  schemas and `LIVE_ERROR_CODES`, guarded by golden fixtures, are the contract
+  for non-JavaScript clients.
+- Not promised: replays beyond the bounded window (five minutes, 1,000 entries;
+  eviction degrades to `409`) or across replicas without a shared store.
+
 ## Evidence
 
 [Protocol contract tests](../../tests/live-protocol-contract.test.ts),

@@ -48,3 +48,18 @@ The canonical entry remains the only public entry and ownership registry.
 [ADR 0036](0036-client-feature-chunks.md) adds four fixed-name feature chunks
 that the entry imports on demand and that import the entry's error class back;
 the asset catalog serves them beside it.
+
+## Compatibility consequences
+
+- `@nestvexa/client` has one public entry (`.` in its `exports` map), one
+  ownership registry and one `LiveClientError` class. Private per-module
+  JavaScript outputs are not in the package `files` list and are not an
+  extension API.
+- The [ADR 0036](0036-client-feature-chunks.md) chunks (`live-sort.js`,
+  `live-stream.js`, `live-upload.js`, `live-realtime.js`) are loaded by the
+  entry and served by the asset catalog beside it; they are not application
+  import entries.
+- Source maps ship in the package but are not served by the default asset
+  route; exposing them is the host's choice.
+- Bundle bytes within the [ADR 0020](0020-client-budget-revision.md) budget are
+  outside semver ([versioning policy](../release/versioning-and-deprecation.md)).

@@ -80,6 +80,18 @@ linted by `markdownlint-cli2` (pinned, `pnpm lint:md`, part of `pnpm lint`) with
 the rules that duplicate Prettier or the build's own structure check turned off
 (`.markdownlint-cli2.jsonc`). Tests: `tests/docs-site.test.ts`.
 
+## Compatibility consequences
+
+The site is not a published package and `apps/docs` is not a workspace package,
+so it adds nothing to the public surface of any release. It renders the
+repository's current Markdown only: versioned docs were not adopted, so pages
+for older releases are not kept. The generated API reference reflects each
+package's built `.d.ts` entry points at build time, the same surface
+`api-reports/` checks, and is not a separate compatibility promise. Page paths
+follow the Markdown file paths (`.md` links are rewritten to `.html`); stable
+URLs across a file move are not promised. Docs-only changes need no changeset
+([release process](../contributing/release-process.md)).
+
 ## Evidence
 
 `pnpm docs:build` output and the `artifacts/docs` directory;

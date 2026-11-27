@@ -71,6 +71,22 @@ applications must share ordinary providers instead of mutable component objects.
 The documented context/scope behavior is tested only on the supported Nest
 version until another version passes those contracts.
 
+## Compatibility consequences
+
+- The `call` input travels inside `nestvexa-live/1`; existing calls without an
+  input are preserved with a null wire input.
+- `nestvexa-stream/1` is a separate protocol. A request must name exactly that
+  value ([text streams](../guides/text-streams.md)), and the text-stream protocol
+  is public surface under the
+  [versioning policy](../release/versioning-and-deprecation.md), so an
+  incompatible change is a major release.
+- Streams are text-only by contract; HTML fragment streaming would need a
+  separately reviewed protocol (see the amendment below).
+- Applications share providers, not mutable component objects, across
+  operations in one request.
+- Not promised: touch, grid or cross-list sorting, automatic retry of streamed
+  reads, or stream quotas across processes.
+
 ## Implementation and evidence
 
 - [Client input validation](../../packages/client/src/action-input.ts),

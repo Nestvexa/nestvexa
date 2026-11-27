@@ -24,6 +24,20 @@ Unconditional full-state logging was rejected for privacy and secret exposure. V
 
 Failure modes include high-cardinality labels, user-controlled trace metadata, sink outages, leaked timers and benchmark fixtures hiding N+1 work. Redaction tests, bounded queues, cleanup tests and representative fixtures are required before diagnostics are advertised.
 
+## Compatibility consequences
+
+- Diagnostics are opt-in: the `onDiagnostic` option of `@nestvexa/client`
+  and the spans, logger and OpenTelemetry bridge of `@nestvexa/observability`.
+  They change neither the Live wire format nor retry policy, and no vendor SDK
+  is required. The bridge takes a `Tracer` structurally and is not
+  tested against a specific `@opentelemetry/api` release
+  ([observability README](../../packages/observability/README.md)).
+- Log and span wording, timings and bundle bytes within the
+  [ADR 0020](0020-client-budget-revision.md) budget are outside semver
+  ([versioning policy](../release/versioning-and-deprecation.md)).
+- Not promised: any latency, throughput or memory target. Benchmark results are
+  recorded, not gated, and the browser client does not send `traceparent`.
+
 ## Evidence and gaps
 
 October 30 amendment: [browser timing diagnostics](../guides/client-diagnostics.md)

@@ -91,6 +91,28 @@ protocol is versioned (`nestvexa-actions/1`); adding envelope fields is
 additive, and changing ids or versions is a breaking change for generated
 clients. Codegen runs at build time and needs `typescript` (optional peer).
 
+## Compatibility consequences
+
+- The envelope is versioned (`nestvexa-actions/1`). Adding envelope fields is
+  additive; removing or retyping one is a breaking change. The
+  [versioning policy](../release/versioning-and-deprecation.md) counts the
+  envelope, the generated client shape and the documented error codes as public
+  surface.
+- Routes and generated client names come from group ids, action ids and
+  versions, so renaming an id or removing a version breaks every caller built
+  against an older generated client. An incompatible change to one action can
+  ship as a new `version` next to the old one (`/cart/add-item/v2`,
+  `addItemV2`); removing the old version needs a changeset and a migration note.
+- Generated clients are regenerated from the same release as the server
+  package; mixed Nestvexa versions in one application are unsupported. Codegen
+  needs the optional `typescript` peer (`^6`) at build time only.
+- Not promised: exact error message text (5xx and non-HTTP messages are
+  redacted by default), the shape of inlined generic named types in generated
+  declarations, and idempotency, rate-limit or serial-lock behaviour across
+  replicas unless the host supplies shared implementations of those contracts
+  (for idempotency, `RedisActionIdempotencyStore` from
+  `@nestvexa/realtime-redis/actions`).
+
 ## Implementation and evidence
 
 - [Module and route generation](../../packages/actions/src/module.ts),

@@ -77,6 +77,23 @@ the ARIA/data attribute contract the keyboard module depends on. Three questions
   upload, wizard, combobox, pagination and progress (HBS helpers only). Svelte
   components are checked by compiling them in tests, not by `svelte-check`.
 
+## Compatibility consequences
+
+- `@nestvexa/ui/react`, `@nestvexa/ui/vue`, `@nestvexa/ui/svelte`,
+  `@nestvexa/ui/markup` and `@nestvexa/ui/browser` are entry points of one
+  package and release with it. React (`^19`), Vue (`^3.5`) and Svelte (`^5`) are
+  optional peers, so HBS-only hosts install nothing new.
+- The HBS helpers and the wrappers render the same markup trees, so the helper
+  names, hash arguments and `data-nv-ui-*` attributes that form the kit's public
+  contract ([UI kit README](../../packages/ui/README.md)) change for every
+  renderer at once.
+- Svelte components ship as source under the `svelte` export condition and are
+  compiled by the application's own Svelte compiler; the application's bundler
+  must honour that condition. Their types are hand-written and are checked by
+  compiling the components in tests, not by `svelte-check`.
+- Not promised: Live-only options (`model`, `action`) in the wrappers, and
+  wrappers for the primitives listed as not wrapped yet.
+
 ## Evidence
 
 - `tests/ui-adapters.test.ts`: SSR output of the React, Vue and Svelte fixtures is

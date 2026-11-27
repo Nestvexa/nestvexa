@@ -50,3 +50,22 @@ listener deliveries per event. A busy child is not refreshed by a parent render.
 Events are best effort within the current page and are not persisted or replayed.
 Tests: `tests/live-nesting.test.ts`, `tests/client-events-protocol.test.ts`,
 `tests/browser/nesting.spec.ts`.
+
+## Compatibility consequences
+
+- The `children` option, `nvChild`, `@Reactive`, `@Modelable` and `@OnEvent` are
+  public API under the
+  [versioning policy](../release/versioning-and-deprecation.md) (decorators and
+  module options); renaming or removing one needs a changeset and a migration
+  note.
+- Placeholder comments, child stubs and `data-nv-refresh` are produced by
+  `@nestvexa/live` and consumed by `@nestvexa/client` of the same release
+  within `nestvexa-live/1`. They are not documented in the
+  [protocol reference](../reference/live-protocol.md), and applications should
+  not generate or parse them. Server-side child bookkeeping never reaches the
+  browser, so it is not a browser contract.
+- The limits above are listed in the protocol reference's limits table.
+  Lowering one would reject trees or payloads that work today, so it needs a
+  changeset and a migration note.
+- Not promised: event delivery beyond the current page. Events are best effort
+  and are not persisted or replayed.

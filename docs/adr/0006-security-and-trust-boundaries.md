@@ -63,3 +63,17 @@ An [internal review](../security/internal-review-2026-11.md) was recorded in
 November 2026. It is not independent. The independent security review and a
 claimed ASVS level remain unmet release gates
 ([ASVS traceability](../security/asvs-traceability.md)).
+
+## Compatibility consequences
+
+- Applications can rely on escaping by default in every first-party engine,
+  explicit `SafeHtml` for trusted markup, template resolution under the real
+  root, and mutation endpoints that fail closed without verified identity, an
+  exact `Origin` and a CSRF token.
+- Under the [versioning policy](../release/versioning-and-deprecation.md), a
+  security fix may tighten validation in a patch release when the previous
+  behaviour was unsafe, and an API that cannot be made safe may be removed or
+  disabled in a minor or patch with an advisory. Such changes are called out in
+  the changeset and release notes.
+- Not promised: detection of unsafe helpers, raw output or host
+  misconfiguration, and any ASVS level before the independent review.
