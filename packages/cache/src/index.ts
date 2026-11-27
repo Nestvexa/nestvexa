@@ -9,6 +9,7 @@ export {
   MemoryCacheStore,
   isCacheStore,
   type CacheEntry,
+  type CacheLock,
   type CacheStore,
 } from './store.js';
 export {
@@ -21,6 +22,7 @@ export {
   type CacheFeatureCapability,
   type CacheFeatureRegistry,
   type CacheInstrumentation,
+  type CacheLockOptions,
   type CacheLookup,
   type CacheMetrics,
   type CacheOptions,
