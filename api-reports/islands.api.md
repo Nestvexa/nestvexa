@@ -33,6 +33,26 @@ declare class IslandError extends Error {
     readonly name = "IslandError";
 }
 
+// IslandFeatureCapability
+type IslandFeatureCapability = {
+    readonly supported: true;
+    readonly degraded?: string;
+} | {
+    readonly supported: false;
+    readonly reason: string;
+};
+
+// IslandFeatureRegistry
+interface IslandFeatureRegistry {
+    registerFeature(feature: {
+        readonly name: string;
+        readonly package: string;
+        readonly components: readonly string[];
+        readonly renderers: readonly string[];
+        readonly capabilities: Readonly<Record<string, IslandFeatureCapability>>;
+    }): void;
+}
+
 // IslandFramework
 type IslandFramework = 'react' | 'vue' | 'svelte' | 'custom';
 
@@ -106,6 +126,8 @@ interface IslandRegistryOptions {
     readonly renderers?: Readonly<Record<string, IslandServerRenderer>>;
     readonly onRenderError?: (error: unknown, id: string) => void;
     readonly now?: () => number;
+    readonly featureRegistry?: IslandFeatureRegistry;
+    readonly featureName?: string;
 }
 
 // IslandRenderOptions

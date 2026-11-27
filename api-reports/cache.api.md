@@ -31,6 +31,8 @@ interface CacheConfig {
     readonly onInvalidate?: (tags: readonly string[]) => void | Promise<void>;
     readonly onEvent?: (event: CacheEvent) => void;
     readonly instrumentation?: CacheInstrumentation;
+    readonly featureRegistry?: CacheFeatureRegistry;
+    readonly featureName?: string;
 }
 
 // CacheEntry
@@ -50,6 +52,24 @@ interface CacheEvent {
     readonly reason?: string;
     readonly tags?: readonly string[];
     readonly removed?: number;
+}
+
+// CacheFeatureCapability
+type CacheFeatureCapability = {
+    readonly supported: true;
+    readonly degraded?: string;
+} | {
+    readonly supported: false;
+    readonly reason: string;
+};
+
+// CacheFeatureRegistry
+interface CacheFeatureRegistry {
+    registerFeature(feature: {
+        readonly name: string;
+        readonly package: string;
+        readonly capabilities: Readonly<Record<string, CacheFeatureCapability>>;
+    }): void;
 }
 
 // CacheInstrumentation

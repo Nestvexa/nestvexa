@@ -35,6 +35,21 @@ export interface NegotiationOptions {
   /** Use Accept-Language; default true. */
   readonly header?: boolean;
 }
+/** A kernel capability declaration (structural `FeatureCapability`). */
+export type I18nFeatureCapability =
+  | { readonly supported: true; readonly degraded?: string }
+  | { readonly supported: false; readonly reason: string };
+/**
+ * Structural view of a kernel feature registry such as `NestvexaRegistry`
+ * from @nestvexa/core (@nestvexa/i18n imports no kernel code).
+ */
+export interface I18nFeatureRegistry {
+  registerFeature(feature: {
+    readonly name: string;
+    readonly package: string;
+    readonly capabilities: Readonly<Record<string, I18nFeatureCapability>>;
+  }): void;
+}
 export interface I18nOptions {
   readonly locales: readonly (string | LocaleDefinition)[];
   readonly defaultLocale: string;
@@ -46,6 +61,12 @@ export interface I18nOptions {
   readonly negotiation?: NegotiationOptions;
   readonly missing?: 'key' | 'throw';
   readonly onMissing?: (key: string, locale: string) => void;
+  /**
+   * Declare the `i18n` feature and its negotiation, right-to-left and
+   * missing-key capabilities once in a kernel registry such as
+   * `NestvexaRegistry` (inject it with `I18nModule.forRootAsync`).
+   */
+  readonly featureRegistry?: I18nFeatureRegistry;
 }
 /** JSON view data; safe to place in view models and `<html lang dir>`. */
 export interface I18nView {
@@ -121,12 +142,20 @@ const optionKeys = [
   'negotiation',
   'missing',
   'onMissing',
+  'featureRegistry',
 ];
 const queryName = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
 const cookieName = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
 const cookiePath = /^\/[A-Za-z0-9._~!$&'()*+=:@/-]{0,255}$/;
 const maxKeyLength = 256;
 
+function isFeatureRegistry(value: unknown): value is I18nFeatureRegistry {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof Reflect.get(value, 'registerFeature') === 'function'
+  );
+}
 function config(message: string): never {
   throw new I18nError('CONFIG', message);
 }
@@ -317,6 +346,36 @@ export class I18n {
       ((key: string, locale: string) => void) | undefined;
     this.#loadCatalogs(options['catalogs']);
     this.#buildChains(options['fallbacks']);
+    const registry = options['featureRegistry'];
+    if (registry !== undefined) {
+      if (!isFeatureRegistry(registry))
+        config('featureRegistry must implement registerFeature(feature)');
+      const source = (name: string, enabled: boolean): I18nFeatureCapability =>
+        enabled
+          ? { supported: true }
+          : { supported: false, reason: `negotiation.${name} is disabled` };
+      registry.registerFeature({
+        name: 'i18n',
+        package: '@nestvexa/i18n',
+        capabilities: {
+          'negotiation.query': source('query', query !== false),
+          'negotiation.cookie': source('cookie', cookie !== false),
+          'negotiation.header': source('header', header),
+          rtl: [...this.#definitions.values()].some(
+            (definition) => definition.dir === 'rtl',
+          )
+            ? { supported: true }
+            : { supported: false, reason: 'No right-to-left locale' },
+          'strict-missing':
+            missing === 'throw'
+              ? { supported: true }
+              : {
+                  supported: false,
+                  reason: 'Missing keys render the key (missing: key)',
+                },
+        },
+      });
+    }
     Object.freeze(this);
   }
 

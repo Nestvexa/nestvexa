@@ -186,6 +186,12 @@ islands.preload(['revenue-chart']); // <link rel="modulepreload"> for manifest b
   never executes, so CSP is unaffected. Never use it for authorization input.
 - `registry.helpers()` returns an `nvIsland` template helper
   (`{{nvIsland "activity-feed" key="feed" noscript="..." items=items}}`).
+- **Kernel registry**: pass `featureRegistry` (for example `NestvexaRegistry` from
+  `@nestvexa/core`, injected into the provider factory that builds the registry)
+  and the registry declares the feature `islands` (or `featureName`): island ids as
+  `components`, their frameworks as `renderers`, and the `ssr` and `signed-props`
+  capabilities. Devtools `kernel.features` then lists them. The package imports no
+  kernel code; any object with `registerFeature(feature)` works.
 
 ## Browser: loader and adapters
 

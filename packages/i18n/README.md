@@ -261,6 +261,15 @@ formatNumber, formatDate }`; `t` returns plain text for framework text
   rendering and falls back to the key. The entry imports only the pure message
   formatter (enforced by `scripts/boundaries.mjs`).
 
+### Kernel registry
+
+`featureRegistry` in `I18nOptions` (for example `NestvexaRegistry` injected through
+`I18nModule.forRootAsync({ inject: [NestvexaRegistry], useFactory })`) declares the
+feature `i18n` with the capabilities `negotiation.query`, `negotiation.cookie`,
+`negotiation.header` (unsupported when disabled), `rtl` (a right-to-left locale
+is configured) and `strict-missing` (`missing: 'throw'`). Devtools
+`kernel.features` lists it. The package imports no kernel code.
+
 ## Live components
 
 Negotiate per request; never store the locale in writable or `@Locked` state and

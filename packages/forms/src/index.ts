@@ -140,3 +140,10 @@ export {
   type FormActionSchema,
   type FormSchemaIssue,
 } from './nest.js';
+export {
+  registerFormsFeature,
+  type FormsAdapterName,
+  type FormsFeatureCapability,
+  type FormsFeatureOptions,
+  type FormsFeatureRegistry,
+} from './feature.js';

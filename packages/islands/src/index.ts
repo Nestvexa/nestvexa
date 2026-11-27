@@ -86,6 +86,24 @@ export type IslandServerRenderer = (
   context: IslandServerContext,
 ) => string | Promise<string>;
 
+/** A kernel capability declaration (structural `FeatureCapability`). */
+export type IslandFeatureCapability =
+  | { readonly supported: true; readonly degraded?: string }
+  | { readonly supported: false; readonly reason: string };
+/**
+ * Structural view of a kernel feature registry such as `NestvexaRegistry`
+ * from @nestvexa/core (@nestvexa/islands imports no kernel code).
+ */
+export interface IslandFeatureRegistry {
+  registerFeature(feature: {
+    readonly name: string;
+    readonly package: string;
+    readonly components: readonly string[];
+    readonly renderers: readonly string[];
+    readonly capabilities: Readonly<Record<string, IslandFeatureCapability>>;
+  }): void;
+}
+
 export interface IslandRegistryOptions {
   /**
    * HMAC keys for signed props; the first signs, all verify (rotation).
@@ -100,6 +118,14 @@ export interface IslandRegistryOptions {
   readonly onRenderError?: (error: unknown, id: string) => void;
   /** Clock override for tests. */
   readonly now?: () => number;
+  /**
+   * Declare the registered islands (as components), their frameworks (as
+   * renderers) and the `ssr`/`signed-props` capabilities once in a kernel
+   * registry such as `NestvexaRegistry`, so diagnostics and devtools list them.
+   */
+  readonly featureRegistry?: IslandFeatureRegistry;
+  /** Feature name in `featureRegistry`; default `islands`. */
+  readonly featureName?: string;
 }
 
 export class IslandError extends Error {
@@ -332,6 +358,32 @@ export class IslandRegistry {
     this.#renderers = Object.freeze({ ...renderers });
     this.#onRenderError = options.onRenderError;
     this.#now = options.now ?? Date.now;
+    const registry: unknown = options.featureRegistry;
+    if (registry === undefined) return;
+    if (
+      typeof registry !== 'object' ||
+      registry === null ||
+      typeof Reflect.get(registry, 'registerFeature') !== 'function'
+    )
+      throw new IslandError(
+        'featureRegistry must implement registerFeature(feature)',
+      );
+    const islands = [...this.#islands.values()];
+    options.featureRegistry?.registerFeature({
+      name: options.featureName ?? 'islands',
+      package: '@nestvexa/islands',
+      components: islands.map((island) => island.id),
+      renderers: [...new Set(islands.map((island) => island.framework))],
+      capabilities: {
+        ssr:
+          Object.keys(renderers).length > 0
+            ? { supported: true }
+            : { supported: false, reason: 'No server renderers configured' },
+        'signed-props': islands.some((island) => island.signed)
+          ? { supported: true }
+          : { supported: false, reason: 'No island signs its props' },
+      },
+    });
   }
 
   /** Registry from a build-time manifest (`@nestvexa/islands/build`). */

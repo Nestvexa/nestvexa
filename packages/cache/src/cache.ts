@@ -71,6 +71,21 @@ export interface CacheInstrumentation {
     ): void;
   };
 }
+/** A kernel capability declaration (structural `FeatureCapability`). */
+export type CacheFeatureCapability =
+  | { readonly supported: true; readonly degraded?: string }
+  | { readonly supported: false; readonly reason: string };
+/**
+ * Structural view of a kernel feature registry such as `NestvexaRegistry`
+ * from @nestvexa/core (@nestvexa/cache imports no kernel code).
+ */
+export interface CacheFeatureRegistry {
+  registerFeature(feature: {
+    readonly name: string;
+    readonly package: string;
+    readonly capabilities: Readonly<Record<string, CacheFeatureCapability>>;
+  }): void;
+}
 export interface CacheConfig {
   readonly store?: CacheStore;
   readonly now?: () => number;
@@ -80,6 +95,14 @@ export interface CacheConfig {
   readonly onEvent?: (event: CacheEvent) => void;
   /** One span per computation (`nestvexa.cache.compute`). */
   readonly instrumentation?: CacheInstrumentation;
+  /**
+   * Declare the cache and its `store`, `invalidation-events` and
+   * `instrumentation` capabilities once in a kernel registry such as
+   * `NestvexaRegistry`, so diagnostics and devtools list it.
+   */
+  readonly featureRegistry?: CacheFeatureRegistry;
+  /** Feature name in `featureRegistry`; default `cache`. */
+  readonly featureName?: string;
 }
 export interface CacheLookup<T> {
   readonly value: T;
@@ -214,6 +237,36 @@ export class Cache {
     this.#onInvalidate = config.onInvalidate;
     this.#onEvent = config.onEvent;
     this.#instrumentation = config.instrumentation;
+    const registry: unknown = config.featureRegistry;
+    if (registry === undefined) return;
+    if (
+      typeof registry !== 'object' ||
+      registry === null ||
+      typeof Reflect.get(registry, 'registerFeature') !== 'function'
+    )
+      throw new Error(
+        'featureRegistry must implement registerFeature(feature)',
+      );
+    config.featureRegistry?.registerFeature({
+      name: config.featureName ?? 'cache',
+      package: '@nestvexa/cache',
+      capabilities: {
+        store:
+          this.store instanceof MemoryCacheStore
+            ? {
+                supported: true,
+                degraded:
+                  'Process-local memory store: use a shared store for multiple replicas',
+              }
+            : { supported: true },
+        'invalidation-events': config.onInvalidate
+          ? { supported: true }
+          : { supported: false, reason: 'No onInvalidate hook configured' },
+        instrumentation: config.instrumentation
+          ? { supported: true }
+          : { supported: false, reason: 'No instrumentation configured' },
+      },
+    });
   }
   /** Report a telemetry event; the hook can never break a request. */
   emit(event: CacheEvent): void {

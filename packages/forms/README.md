@@ -263,6 +263,13 @@ obsolete validation cannot overwrite newer input; stale requests get `409`.
 - `csrfToken`, `rotateCsrfToken`, `verifyCsrf` (constant time, fails closed),
   `constantTimeEqual`, `pushFlash`/`consumeFlash` (same session key as
   `flashLive`/`consumeLiveFlash`), `sessionOf`, `safeRedirectPath`.
+- `registerFormsFeature(registry, { adapters?, views?, live?, drafts?, submissions?, name? })`
+  declares the feature `forms` in a kernel registry such as `NestvexaRegistry`
+  (startup only; call it from a provider factory that injects the registry):
+  `server-validation`, `no-js-fallback`, `live`, `drafts` and
+  `single-use-submissions` (both degraded for the memory implementations) and one
+  `adapter.<zod|class-validator|custom>` capability each. Forms imports no kernel
+  code; any object with `registerFeature(feature)` works.
 
 ## Security notes
 
