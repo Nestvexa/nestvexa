@@ -756,22 +756,27 @@ if (env.NESTVEXA_REDIS_PORT)
         await delay(200);
         return { runs };
       };
-      const [first, second] = await Promise.all([
+      // Either instance may win the lock (under load B's lookup can reach
+      // Redis first); the guarantee is one computation whose value every
+      // caller receives, with the loser reporting `coalesced`.
+      const results = await Promise.all([
         a.lookup(parts, config, load),
         delay(30).then(() => b.lookup(parts, config, load)),
       ]);
+      const statuses = results.map((result) => result.status).sort();
       if (
         runs !== 1 ||
-        first.status !== 'miss' ||
-        second.status !== 'coalesced'
+        results.some((result) => result.value.runs !== 1) ||
+        statuses.join('/') !== 'coalesced/miss'
       )
         throw new Error(
-          `stampede lock: ${runs} runs, ${first.status}/${second.status}`,
+          `stampede lock: ${runs} runs, ${results.map((result) => `${result.status}:${result.value.runs}`).join('/')}`,
         );
-      if ((await b.lookup(parts, config, load)).status !== 'hit')
-        throw new Error('B did not hit the entry A stored');
+      for (const instance of [a, b])
+        if ((await instance.lookup(parts, config, load)).status !== 'hit')
+          throw new Error('an instance did not hit the shared entry');
       step(
-        'concurrent misses on two instances compute once (Redis lock); the other instance hits',
+        'concurrent misses on two instances compute once (Redis lock, either instance may win); both callers get the value and both instances then hit',
       );
       if ((await b.invalidate(['products:tenant-a'])) !== 1)
         throw new Error('invalidation did not remove the shared entry');

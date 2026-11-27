@@ -167,17 +167,53 @@ describe('RedisCacheStore', () => {
       await sleep(150);
       return { n: computed };
     };
-    const [first, second] = await Promise.all([
+    const results = await Promise.all([
       a.lookup(products, { ttlMs: 60_000 }, slow),
       (async () => {
         await sleep(20);
         return b.lookup(products, { ttlMs: 60_000 }, slow);
       })(),
     ]);
+    // Either instance may win the lock (under load B can reach Redis first):
+    // one computation, every caller gets its value, the loser is coalesced.
     expect(computed).toBe(1);
-    expect(first).toEqual({ value: { n: 1 }, status: 'miss' });
-    expect(second).toEqual({ value: { n: 1 }, status: 'coalesced' });
-    expect(b.metrics.coalesced).toBe(1);
+    expect(results.map((result) => result.value)).toEqual([{ n: 1 }, { n: 1 }]);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      'coalesced',
+      'miss',
+    ]);
+    expect(a.metrics.coalesced + b.metrics.coalesced).toBe(1);
+    expect(a.metrics.misses + b.metrics.misses).toBe(1);
+  });
+
+  it('computes once whichever instance takes the lock first', async () => {
+    const double = await server();
+    const { a, b } = pair(double);
+    let computed = 0;
+    const slow = async () => {
+      computed++;
+      await sleep(150);
+      return { n: computed };
+    };
+    // B starts first here: the roles of the earlier case are reversed.
+    const results = await Promise.all([
+      (async () => {
+        await sleep(20);
+        return a.lookup(products, { ttlMs: 60_000 }, slow);
+      })(),
+      b.lookup(products, { ttlMs: 60_000 }, slow),
+    ]);
+    expect(computed).toBe(1);
+    expect(results.map((result) => result.value)).toEqual([{ n: 1 }, { n: 1 }]);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      'coalesced',
+      'miss',
+    ]);
+    for (const instance of [a, b])
+      expect(
+        (await instance.lookup(products, { ttlMs: 60_000 }, slow)).status,
+      ).toBe('hit');
+    expect(computed).toBe(1);
   });
 
   it('takes over when the lock holder fails, and computes after waitMs', async () => {
