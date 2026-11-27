@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { exampleUrl } from './example-url.js';
+import { collectPageErrors } from './showcase-page-errors.js';
 
 /*
  * examples/showcase in English and Arabic (right to left) through
@@ -24,26 +25,13 @@ async function signIn(
 ): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   await page.goto(base + '/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(base + '/app');
   return { context, page, errors };
-}
-/**
- * WebKit reports the realtime EventSource that a navigation (the switch's
- * form post, a reload) tears down as a page error "... due to access control
- * checks". Only that exact message is ignored, and only in WebKit.
- */
-const webkitAbortedStream =
-  /\/_nestvexa\/realtime\/sse\?t=[\w.-]+ due to access control checks\.$/;
-function pageErrors(errors: readonly string[], browserName: string) {
-  return errors.filter(
-    (error) => browserName !== 'webkit' || !webkitAbortedStream.test(error),
-  );
 }
 async function direction(page: Page) {
   return page.evaluate(() => ({
@@ -84,6 +72,7 @@ test('a guest switches the landing page to Arabic and back; both directions pass
 
   await page.getByRole('button', { name: 'العربية' }).click();
   await expect(page).toHaveURL(base + '/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   expect(await direction(page)).toEqual({
     lang: 'ar',
     dir: 'rtl',
@@ -113,6 +102,7 @@ test('a guest switches the landing page to Arabic and back; both directions pass
 
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page).toHaveURL(base + '/login');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect((await direction(page)).dir).toBe('ltr');
   await expect(page.getByLabel('Email')).toBeVisible();
   await axe(page);
@@ -157,12 +147,13 @@ test('the locale switch is allowlisted, CSRF-protected and never an open redirec
 
 test('Arabic survives Live updates, realtime refreshes and island interaction on the dashboard', async ({
   browser,
-  browserName,
 }) => {
   const ada = await signIn(browser, 'ada@harbor.test');
   const ben = await signIn(browser, 'ben@harbor.test');
   await ada.page.getByRole('button', { name: 'العربية' }).click();
+  // The form post redirects to the current URL: wait for the Arabic document.
   await expect(ada.page).toHaveURL(base + '/app');
+  await expect(ada.page.locator('html')).toHaveAttribute('lang', 'ar');
   const stream = ada.page.waitForResponse((response) =>
     response.url().includes('/_nestvexa/realtime/sse?'),
   );
@@ -233,7 +224,7 @@ test('Arabic survives Live updates, realtime refreshes and island interaction on
     'التركيز على Ben Ortiz',
   );
   await axe(ada.page);
-  expect(pageErrors(ada.errors, browserName)).toEqual([]);
+  expect(ada.errors).toEqual([]);
   await ada.context.close();
   await ben.context.close();
 });
@@ -244,6 +235,10 @@ test('Arabic survives Inertia visits: server-rendered RTL, translated Vue pages,
   const ada = await signIn(browser, 'ada@harbor.test');
   const page = ada.page;
   await page.getByRole('button', { name: 'العربية' }).click();
+  // The switch is a native form post that redirects back to the dashboard
+  // (already the current URL); a navigation started before that Arabic
+  // document commits would be interrupted by it.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   // Server-rendered HTML is already right to left and translated.
   const raw = await (await page.request.get(base + '/insights')).text();
   expect(raw).toContain('<html lang="ar" dir="rtl">');

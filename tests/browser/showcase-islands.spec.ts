@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { exampleUrl } from './example-url.js';
+import { collectPageErrors } from './showcase-page-errors.js';
 
 /*
  * examples/showcase dashboard: Vue, React (@nestvexa/ui chart wrapper) and
@@ -18,8 +19,7 @@ async function signIn(
 ): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   // CSP violations are reported to the page before anything else runs.
   await page.addInitScript(() => {
     const violations: string[] = [];
