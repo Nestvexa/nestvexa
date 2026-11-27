@@ -1,5 +1,6 @@
 import { axe } from './axe.js';
 import { expect, test } from '@playwright/test';
+import type { Request } from '@playwright/test';
 
 // The root suite serves starter-live on 3102; local runs may override the origin.
 const base =
@@ -24,9 +25,15 @@ test('an event published by one session refreshes another session through SSE', 
   expect((await subscribed).status()).toBe(200);
   const board = bob.locator('[data-nv-name="realtime-board"]');
   const revision = Number(await board.getAttribute('data-nv-revision'));
-  const refreshed = bob.waitForResponse((response) =>
-    response.url().endsWith('/_nestvexa/live/realtime-board/_sync'),
-  );
+  // The refresh body is read in Node as it passes through: Chromium does not
+  // always keep a fetch response body for a later response.json() over the
+  // DevTools protocol ("No data found for resource with given identifier").
+  const refreshes: { request: Request; body: unknown }[] = [];
+  await bob.route('**/_nestvexa/live/realtime-board/_sync', async (route) => {
+    const response = await route.fetch();
+    refreshes.push({ request: route.request(), body: await response.json() });
+    await route.fulfill({ response });
+  });
   const text = `Hello ${Date.now()} <b>escaped</b>`;
   await alice.locator('#realtime-draft').fill(text);
   await alice.getByRole('button', { name: 'Post update' }).click();
@@ -36,10 +43,11 @@ test('an event published by one session refreshes another session through SSE', 
   await expect(bob.locator('#realtime-feed b')).toHaveCount(0);
   await expect(bob.locator('#realtime-posted')).toHaveText('0');
   // The refresh is read-only: marked, draft-free, and the revision stays.
-  const refresh = await refreshed;
-  expect(refresh.request().headers()['x-nestvexa-resync']).toBe('1');
-  expect(refresh.request().postDataJSON()).toMatchObject({ updates: {} });
-  expect(await refresh.json()).toMatchObject({ component: { revision } });
+  await expect.poll(() => refreshes.length).toBeGreaterThan(0);
+  const [refresh] = refreshes;
+  expect(refresh?.request.headers()['x-nestvexa-resync']).toBe('1');
+  expect(refresh?.request.postDataJSON()).toMatchObject({ updates: {} });
+  expect(refresh?.body).toMatchObject({ component: { revision } });
   await expect(board).toHaveAttribute('data-nv-revision', String(revision));
   expect(errors).toEqual([]);
   await first.close();
