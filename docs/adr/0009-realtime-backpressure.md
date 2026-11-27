@@ -24,6 +24,23 @@ Required evidence is two server processes, a real Redis test service, multiple u
 
 _As of 2026-10-25 (superseded):_ no test proved realtime behavior and the Docker daemon was unavailable, so the distributed tests were unrun. The implementation and update sections below record the evidence that now exists: real Redis 7 runs of `scripts/services-check.mjs` and the two- and four-replica browser suite `tests/services/distributed.spec.ts` (`pnpm test:services`). Load tests and reconnect/deduplication across a replica restart in a browser remain unrun.
 
+### Gates and the tests that prove them
+
+| Acceptance gate                        | Tests                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two server processes, real Redis       | [`scripts/services-check.mjs`](../../scripts/services-check.mjs) (two OS processes on Redis 7), [`tests/services/distributed.spec.ts`](../../tests/services/distributed.spec.ts) ("an event published on replica B refreshes a browser subscribed through replica A, and back"; "Fastify and Express replicas serve the same app")                                                                                                                 |
+| Multiple users and tenants             | [`tests/realtime-hub.test.ts`](../../tests/realtime-hub.test.ts) ("closes on revalidation when channel permission is withdrawn, and isolates tenants"; "closes a WebSocket on token expiry and rejects other tenants"), [`tests/services/distributed.spec.ts`](../../tests/services/distributed.spec.ts) ("another identity cannot use a subscription or Live state on any replica")                                                               |
+| SSE and WebSocket on each HTTP adapter | [`tests/realtime.test.ts`](../../tests/realtime.test.ts) ("streams authorized SSE invalidations and replays after Last-Event-ID"; "accepts WebSocket subscriptions only from the configured origin", both on Express and Fastify), [`tests/browser/realtime-transports.spec.ts`](../../tests/browser/realtime-transports.spec.ts)                                                                                                                  |
+| Revocation mid-connection              | [`tests/realtime.test.ts`](../../tests/realtime.test.ts) ("closes slow consumers, revoked identities and replays missed events"), [`tests/realtime-hub.test.ts`](../../tests/realtime-hub.test.ts) ("revalidates identity periodically ..."; "closes a connection when its subscription token expires"), [`tests/client-realtime.test.ts`](../../tests/client-realtime.test.ts) ("reports expiry/revocation closes instead of reconnecting")       |
+| Broker restart                         | [`scripts/services-check.mjs`](../../scripts/services-check.mjs) (restarts the Redis container and checks resubscription), [`tests/realtime-distributed.test.ts`](../../tests/realtime-distributed.test.ts) ("Redis broker subscription confirmation")                                                                                                                                                                                             |
+| Slow-client pressure                   | [`tests/realtime.test.ts`](../../tests/realtime.test.ts) ("bounds a stalled consumer and closes it without delaying other subscribers"), [`tests/realtime-distributed.test.ts`](../../tests/realtime-distributed.test.ts) ("disconnects a stalled SSE subscriber, bounded, without delaying others"), [`tests/services/distributed.spec.ts`](../../tests/services/distributed.spec.ts) ("a stalled subscriber is disconnected by its replica ...") |
+| Deduplication                          | [`tests/client-realtime.test.ts`](../../tests/client-realtime.test.ts) ("subscribes over WebSocket with tokens and cursor, delivers and deduplicates"); replay bounds in [`tests/property-realtime-token.test.ts`](../../tests/property-realtime-token.test.ts) ("replay history is bounded across unbounded distinct channels")                                                                                                                   |
+| Listener cleanup                       | [`tests/realtime.test.ts`](../../tests/realtime.test.ts) ("delivers only subscribed channels, shares broker subscriptions and releases them"), [`tests/realtime-hub.test.ts`](../../tests/realtime-hub.test.ts) ("closeChannel closes only that channel and rejects new connections after shutdown"; "streams SSE heartbeats and closes streams on closeChannel and shutdown")                                                                     |
+
+Still without a test: load tests of the realtime routes (`scripts/load.mjs` only
+churns an in-process hub for heap growth) and browser reconnect/deduplication
+across a replica restart.
+
 ## Implementation (2026-11-01)
 
 `@nestvexa/realtime` implements this decision:
@@ -89,3 +106,18 @@ resubscription).
 - `auto` clients negotiate transports (`GET <endpoint>/negotiate`) and fall
   back WebSocket → SSE → polling; disabled transports answer 404, and the
   WebSocket transport refuses at startup an adapter without upgrade events.
+
+## Compatibility consequences
+
+- Applications can rely on invalidation-only events: event `data` is public
+  JSON (at most 16 KiB) and never becomes component state, so a refresh always
+  re-reads authorized server state. Changing that would be a breaking change of
+  the security model, not a minor release.
+- Delivery stays at-most-once per connection with best-effort replay from a
+  bounded window; no release promises durable or exactly-once delivery, so
+  clients and applications must tolerate missed and duplicate events.
+- The limits above (connections, queue length, buffer, heartbeat) are
+  defaults, not wire guarantees; lowering a default needs a changeset.
+- `@nestvexa/realtime` and `@nestvexa/realtime-redis` are experimental (see the
+  status line); the Redis adapter's supported topology and import paths are
+  recorded in [ADR 0032](0032-distributed-state-and-redis.md).
