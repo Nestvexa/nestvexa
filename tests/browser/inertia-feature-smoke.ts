@@ -170,5 +170,57 @@ export function defineClientOnlySuite({
       expect(observed.errors).toEqual([]);
       expect(observed.console).toEqual([]);
     });
+
+    test('the slow deferred-props reload does not overwrite errors flashed meanwhile', async ({
+      page,
+    }) => {
+      // Home's deferred `stats` answer takes 300 ms. A request that wrote the
+      // session (the visit counter) would save its stale copy when it ends and
+      // drop validation errors and flash messages written in the meantime,
+      // which is what a quick submit right after the first page load does.
+      await page.goto(`${base}/`);
+      const version = await page.evaluate(() => {
+        const script = document.querySelector('script[data-page="app"]');
+        const data: unknown = JSON.parse(script?.textContent ?? '{}');
+        return String(Reflect.get(Object(data), 'version') ?? '');
+      });
+      const xsrf = (await page.context().cookies(base)).find(
+        (cookie) => cookie.name === 'XSRF-TOKEN',
+      );
+      const inertia = {
+        'x-inertia': 'true',
+        'x-inertia-version': version,
+        'x-requested-with': 'XMLHttpRequest',
+      };
+      const deferred = page.request.get(`${base}/`, {
+        headers: {
+          ...inertia,
+          'x-inertia-partial-component': 'Home',
+          'x-inertia-partial-data': 'stats',
+        },
+      });
+      const rejected = await page.request.post(`${base}/users`, {
+        headers: {
+          ...inertia,
+          origin: base,
+          referer: `${base}/users/create`,
+          'x-xsrf-token': decodeURIComponent(xsrf?.value ?? ''),
+        },
+        data: { name: '', email: '' },
+        maxRedirects: 0,
+      });
+      expect(rejected.status()).toBeGreaterThanOrEqual(300);
+      expect(rejected.status()).toBeLessThan(400);
+      expect((await deferred).ok()).toBe(true);
+      const back = await page.request.get(`${base}/users/create`, {
+        headers: inertia,
+      });
+      const body = (await back.json()) as {
+        props: { errors?: Record<string, string> };
+      };
+      expect(body.props.errors).toMatchObject({
+        name: 'The name field is required.',
+      });
+    });
   });
 }
