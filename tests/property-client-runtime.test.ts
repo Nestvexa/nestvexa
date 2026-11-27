@@ -913,6 +913,24 @@ describe.each(selected)(
           plain: false,
         },
       ];
+      // A second CI counterexample of the same oracle bug: the generated
+      // fragment was "\u0001" but the reply sent an empty html string.
+      const emptiedReply: Spec[] = [
+        {
+          transport: { kind: 'ok' },
+          mutation: { kind: 'replace', field: 'html', value: '' },
+          count: 0,
+          html: '\u0001',
+          plain: true,
+        },
+        {
+          transport: { kind: 'ok' },
+          mutation: { kind: 'none' },
+          count: 0,
+          html: '',
+          plain: false,
+        },
+      ];
       await fc.assert(
         fc.asyncProperty(
           fc.array(
@@ -1262,7 +1280,7 @@ describe.each(selected)(
             await expectQuietPage();
           },
         ),
-        { ...propertyRuns(30), examples: [[whitespaceReply]] },
+        { ...propertyRuns(30), examples: [[whitespaceReply], [emptiedReply]] },
       );
     });
 
