@@ -2,7 +2,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { exampleUrl } from './example-url.js';
-import { collectPageErrors } from './showcase-page-errors.js';
 
 /*
  * examples/showcase in English and Arabic (right to left) through
@@ -25,13 +24,26 @@ async function signIn(
 ): Promise<{ context: BrowserContext; page: Page; errors: string[] }> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const errors = collectPageErrors(page);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(base + '/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(base + '/app');
   return { context, page, errors };
+}
+/**
+ * WebKit reports the realtime EventSource that a navigation (the switch's
+ * form post, a reload) tears down as a page error "... due to access control
+ * checks". Only that exact message is ignored, and only in WebKit.
+ */
+const webkitAbortedStream =
+  /\/_nestvexa\/realtime\/sse\?t=[\w.-]+ due to access control checks\.$/;
+function pageErrors(errors: readonly string[], browserName: string) {
+  return errors.filter(
+    (error) => browserName !== 'webkit' || !webkitAbortedStream.test(error),
+  );
 }
 async function direction(page: Page) {
   return page.evaluate(() => ({
@@ -147,6 +159,7 @@ test('the locale switch is allowlisted, CSRF-protected and never an open redirec
 
 test('Arabic survives Live updates, realtime refreshes and island interaction on the dashboard', async ({
   browser,
+  browserName,
 }) => {
   const ada = await signIn(browser, 'ada@harbor.test');
   const ben = await signIn(browser, 'ben@harbor.test');
@@ -224,7 +237,7 @@ test('Arabic survives Live updates, realtime refreshes and island interaction on
     'التركيز على Ben Ortiz',
   );
   await axe(ada.page);
-  expect(ada.errors).toEqual([]);
+  expect(pageErrors(ada.errors, browserName)).toEqual([]);
   await ada.context.close();
   await ben.context.close();
 });

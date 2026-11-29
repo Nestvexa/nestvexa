@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { exampleUrl } from './example-url.js';
-import { collectPageErrors } from './showcase-page-errors.js';
 
 /*
  * examples/showcase: one Nest application, signed-in users of two workspaces,
@@ -36,7 +35,8 @@ async function signIn(
 ): Promise<Session> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  const errors = collectPageErrors(page);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(base + '/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);

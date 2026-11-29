@@ -25,9 +25,10 @@ test('an event published by one session refreshes another session through SSE', 
   expect((await subscribed).status()).toBe(200);
   const board = bob.locator('[data-nv-name="realtime-board"]');
   const revision = Number(await board.getAttribute('data-nv-revision'));
-  // The refresh body is read in Node as it passes through: Chromium does not
-  // always keep a fetch response body for a later response.json() over the
-  // DevTools protocol ("No data found for resource with given identifier").
+  // The refresh body is read in Node as it passes through. Known: in CI,
+  // reading it later with response.json() sometimes failed in Chromium ("No
+  // data found for resource with given identifier"). That the browser had
+  // dropped the body is a hypothesis; the error was not reproduced locally.
   const refreshes: { request: Request; body: unknown }[] = [];
   await bob.route('**/_nestvexa/live/realtime-board/_sync', async (route) => {
     const response = await route.fetch();

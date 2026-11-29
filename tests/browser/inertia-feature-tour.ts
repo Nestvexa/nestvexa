@@ -254,11 +254,11 @@ function scrollState(page: Page): Promise<ScrollState> {
  * clicking them scrolls nothing) and the scroll region to `region`, then
  * waits until the client has saved both in the history entry.
  *
- * The two scrolls are separate steps on purpose. The Inertia client feeds
- * every scroll event into one 100 ms debounce and saves the regions only
- * when the last event in that window came from a `[scroll-region]`; when the
- * document's scroll event is dispatched after the region's (WebKit does this
- * at random), scrolling both at once never saves the region.
+ * The two scrolls are separate steps on purpose. Known from its source: the
+ * Inertia client feeds every scroll event into one 100 ms debounce and saves
+ * the regions only when the last event came from a `[scroll-region]`. CI saw
+ * the window position saved and the region still 0. Hypothesis, not
+ * reproduced: WebKit sometimes dispatches the document's event last.
  */
 async function scrollLongPage(page: Page, region: number): Promise<number> {
   const top = await page.evaluate(() => {
