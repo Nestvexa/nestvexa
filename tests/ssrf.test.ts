@@ -341,10 +341,6 @@ const outbound: Readonly<Record<string, string>> = {
     'Redis broker: configured host/port',
   'packages/realtime-redis/src/resp.ts:node:net':
     'Redis client: configured host/port',
-  // Inbound only: the `Server` class is imported for an instanceof check on
-  // the host's own listening server; nothing here opens a connection.
-  'packages/core/src/http-bounds.ts:node:tls':
-    'Slow-client bounds: TLS server type check, no outbound connection',
   // Browser code: requests the page's own configured endpoints (same origin
   // unless the host configures otherwise); not server-side fetches.
   'packages/client/src/index.ts:window.fetch':
@@ -359,8 +355,13 @@ const outbound: Readonly<Record<string, string>> = {
     'Browser upload client to the configured endpoint',
   'packages/actions/src/client/index.ts:globalThis.fetch':
     'Generated action client to the configured endpoint',
+  // Development only: the page bundle opts in, the endpoint must be a
+  // same-origin path and redirects are refused.
   'packages/observability/src/devtools-client.ts:globalThis.fetch':
-    'Development reporter: validated same-origin path (no scheme, host or //); redirect: error; response body never read',
+    'Opt-in devtools reporter to the same-origin panel endpoint',
+  // Inbound only: the TLS server class is imported for an instanceof check.
+  'packages/core/src/http-bounds.ts:node:tls':
+    'Detects a TLS listener to pick its connection event; opens no connection',
   // Source text of a generated test file, not executed by the package.
   'packages/cli/src/templates-app.ts:fetch':
     'Template for a generated e2e test hitting the generated app',
