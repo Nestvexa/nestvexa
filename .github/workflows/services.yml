@@ -1,7 +1,15 @@
 name: Services
 # Real-service acceptance: Redis pub/sub across processes, the Redis Live
 # state store and two Nest replicas serving browsers through one Redis.
-on: [push, pull_request, workflow_dispatch]
+# Pushes run on main only. Other branches run through their pull request, so a
+# branch with an open pull request (every Dependabot update) runs once per
+# commit instead of twice. Runs on main are never cancelled: each one is
+# evidence for its commit.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

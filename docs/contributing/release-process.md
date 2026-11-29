@@ -60,7 +60,7 @@ The owner tags the release and runs the manual
 [release workflow](../../.github/workflows/release.yml) for that tag: full matrix,
 release-candidate verification, then a protected `npm-release` environment that
 publishes the verified tarballs with npm trusted publishing (OIDC) and provenance.
-No workflow runs on push, no workflow pushes, and no registry token is stored. Setup,
+No release workflow runs on push, no workflow pushes, and no registry token is stored. Setup,
 dry runs and rollback: [release runbook](../release/release-process.md).
 
 > **Known gap:** on 2026-11-05, `npm view nestvexa` and `npm view @nestvexa/core` both

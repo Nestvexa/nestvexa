@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -299,6 +306,36 @@ describe('pr-check.mjs against a git repository', () => {
     const missing = run({ PR_TITLE: 'fix: x' });
     expect(missing.status).not.toBe(0);
     expect(missing.stderr).toContain('PR_BASE_SHA is required');
+  });
+});
+
+describe('workflow triggers', () => {
+  const workflows = join(repository, '.github/workflows');
+  const pullRequestWorkflows = ['ci.yml', 'services.yml'];
+  const triggers = (workflow: string) =>
+    /^on:\n((?: {2}.*\n)+)/m.exec(workflow)?.[1];
+
+  it.each(pullRequestWorkflows)(
+    '%s runs once per pull-request commit and never cancels a run',
+    async (name) => {
+      const workflow = await readFile(join(workflows, name), 'utf8');
+      expect(triggers(workflow)).toBe(
+        '  push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n',
+      );
+      expect(workflow).not.toContain('cancel-in-progress: true');
+    },
+  );
+
+  it('starts no other workflow on push or pull_request', async () => {
+    const others = (await readdir(workflows)).filter(
+      (name) => !pullRequestWorkflows.includes(name),
+    );
+    expect(others).toContain('nightly.yml');
+    for (const name of others) {
+      const found = triggers(await readFile(join(workflows, name), 'utf8'));
+      expect(found, name).toBeDefined();
+      expect(found, name).not.toMatch(/^ {2}(?:push|pull_request)/m);
+    }
   });
 });
 
