@@ -26,6 +26,25 @@ The cost is server storage, expiry cleanup and an explicit scale-out store contr
 
 Requiring an ordinary action for every live field edit was rejected: it couples synchronization to application method names and action hooks. Reusing an arbitrary action's method guard was also rejected because no unambiguous method applies. The fixed synchronization route adds an explicit policy surface and rate-limit cost. Applications may deny `$sync` and use deferred fields submitted through authorized actions. Pure validation before reservation adds a race window, resolved by the transaction's revision check rather than by treating validation as a lock.
 
+## Compatibility consequences
+
+- The wire contract is `nestvexa-live/1`. A server answers any other protocol
+  major with `426 UNSUPPORTED_PROTOCOL`, and the browser client reports it as
+  `PROTOCOL` and suspends the component until the page reloads.
+- Additive response fields, error codes and capability tokens ship within the
+  major. Removing or renaming a field, changing a status or making an optional
+  request field required is a new protocol major, shipped with a migration note
+  and a reload path ([ADR 0031](0031-live-protocol-evolution-and-action-replay.md),
+  [protocol reference](../reference/live-protocol.md#capability-negotiation-and-versioning)).
+- The browser half is `@nestvexa/client` from the same release. With
+  `assetVersion` configured, a page from an older deploy gets
+  `409 ASSET_VERSION_MISMATCH` and a reload instead of a misread reply.
+- Server-state references are opaque capability secrets: applications must not
+  parse them, log them or put them in URLs. Stored state is not migrated across
+  component state changes; state that no longer hydrates fails with
+  `409 STATE_SCHEMA_CHANGED`. Memory-store references do not survive a restart.
+- Signed browser snapshots are not implemented and not promised.
+
 ## Acceptance evidence
 
 The [protocol tests](../../tests/live-protocol.test.ts), [Live integration tests](../../tests/live.test.ts), [security regressions](../../tests/live-security.test.ts), [registration/scope tests](../../tests/live-registration.test.ts) and [browser interaction fixtures](../../tests/browser/live.spec.ts) cover the initial slice. [Model reader tests](../../tests/client-models.test.ts), [scheduler tests](../../tests/client-model-scheduler.test.ts), [synchronization tests](../../tests/live-model.test.ts) and [browser model scenarios](../../tests/browser/models.spec.ts) cover the amendment's defined boundaries. The [current status](../implementation/STATUS.md) records executed results. Full protocol evolution, distributed state, complete decorators/directives and the master-plan compatibility/security acceptance gates remain incomplete; this ADR is not a release-readiness claim.

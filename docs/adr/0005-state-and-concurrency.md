@@ -18,6 +18,25 @@ Mutable singleton component instances were rejected because they leak state betw
 
 An in-memory store is appropriate only for development/single-process deployments. It provides no cross-replica lock and loses state on restart; startup/configuration must make that boundary explicit. Redis/custom stores require atomic revision/lock semantics, lock expiry analysis and fault tests before being advertised. Store failure must not fall back to unbound or unlocked execution. A lost lock cannot authorize a second copy of an uncertain mutation.
 
+## Compatibility consequences
+
+- Only declared public fields are stored, as bounded JSON or through a
+  registered synthesizer ([Live effects](../guides/live-effects.md)). Stored
+  state is not migrated when a component's state shape changes: state that no
+  longer hydrates fails with `409 STATE_SCHEMA_CHANGED` and needs a reload.
+- A custom store implements `LiveStateStore` and should pass the shared
+  contract suite (`liveStoreContract` from `@nestvexa/live/testing`).
+  `MemoryLiveStore` is single-process and loses state on restart;
+  `RedisLiveStore` supports Redis 7 with a single primary, and Cluster and
+  Sentinel failover are unsupported
+  ([ADR 0032](0032-distributed-state-and-redis.md)).
+- Applications can rely on fail-closed handling of uncertain effects: the
+  framework never retries automatically, and replay is limited to actions
+  declared `@Action({ idempotent: true })`
+  ([ADR 0031](0031-live-protocol-evolution-and-action-replay.md)).
+- Not promised: exactly-once execution, rollback of service effects, or replay
+  of `download` URLs on another replica.
+
 ## Required evidence
 
 [Current native request-isolation tests](../../tests/integration.test.ts) and [cache-isolation tests](../../tests/lifecycle.test.ts) are relevant foundations, not proof of this model. Required new tests include same-instance overlap, two users/tenants, expired references, repeated action requests, failed action after an observable effect, failed render after mutation, timeout/abort, server restart and stale browser response. Per-action idempotency remains an unmet feature until separately implemented.

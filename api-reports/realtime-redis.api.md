@@ -69,6 +69,8 @@ declare class RedisLiveStore implements LiveStateStore, LiveActionCoordination {
     writeReplay(key: string, value: string, ttlMs: number): Promise<void>;
     acquireActionLease(key: string, owner: string, ttlMs: number): Promise<boolean>;
     releaseActionLease(key: string, owner: string): Promise<void>;
+    get circuit(): 'closed' | 'open' | 'half-open';
+    ping(): Promise<void>;
     close(): Promise<void>;
 }
 
@@ -214,8 +216,25 @@ interface RedisPresenceStoreOptions extends RespConnectionOptions {
     readonly prefix?: string;
 }
 
+// redisRealtime
+declare function redisRealtime(options?: RedisRealtimeOptions): {
+    readonly broker: RealtimeBroker;
+    readonly presence?: RealtimePresenceOptions;
+};
+
 export { RespRealtimeBroker as RedisRealtimeBroker } from '@nestvexa/realtime'; // see its report
 export { RespBrokerOptions as RedisRealtimeBrokerOptions } from '@nestvexa/realtime'; // see its report
+// RedisRealtimeOptions
+interface RedisRealtimeOptions {
+    readonly host?: string;
+    readonly port?: number;
+    readonly password?: string;
+    readonly prefix?: string;
+    readonly replaySize?: number;
+    readonly presence?: false | {
+        readonly ttlMs?: number;
+    };
+}
 ```
 
 ## Referenced but not exported

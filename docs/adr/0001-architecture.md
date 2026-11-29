@@ -59,3 +59,21 @@ written:
 - Project identity, licensing and npm scope ownership still need owner review
   before publication. Until then, packages ship only as local tarballs
   ([ADR 0007](0007-packaging-and-release.md)).
+
+## Compatibility consequences
+
+- Applications can rely on the package split above: `@nestvexa/core` and
+  `@nestvexa/views` carry no renderer, the `nestvexa` umbrella installs core,
+  views, the HBS engine, Live, the client, the Alpine adapter and the CLI, and
+  every other package is an explicit install.
+- Every package is ESM-only, and every documented `exports` entry has `types`,
+  `import` and `default` conditions, so CommonJS hosts load packages through
+  `require(esm)` ([ADR 0007](0007-packaging-and-release.md)). Undocumented
+  exports and files reached around an `exports` map are not covered.
+- All Nestvexa packages share one coordinated version; mixing Nestvexa versions
+  in one application is unsupported
+  ([versioning policy](../release/versioning-and-deprecation.md)).
+- Removing or renaming an `exports` entry, or moving an export to another
+  package, is a breaking change that needs a changeset and migration note
+  ([ADR 0008](0008-compatibility-and-upgrades.md)); `pnpm api:check` shows such
+  changes as a diff of the committed API reports.

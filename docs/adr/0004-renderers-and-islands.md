@@ -53,6 +53,24 @@ island owns them. Island subtrees keep their DOM across morphs and are torn down
 enclosing `nv:replace`. See [nested models](../guides/nested-models.md) and the
 ownership rows of the [directive matrix](../reference/directive-matrix.md).
 
+## Compatibility consequences
+
+- The ownership rules are the contract applications build on: one
+  authoritative renderer per root, islands and `nv:ignore` subtrees retained
+  across morphs, `nv:replace` as an explicit reset that does not preserve
+  native, Alpine or widget state, and a full-document visit across incompatible
+  roots.
+- Directive names and modifiers (`nv:*`) are public surface under the
+  [versioning policy](../release/versioning-and-deprecation.md). Directive
+  values use a closed grammar and are never evaluated as JavaScript.
+- The umbrella bundles `@alpinejs/csp` 3.17.5; a host that owns Alpine must
+  use 3.17.x ([umbrella README](../../packages/nestvexa/README.md)).
+- Not promised: Live teleports (a later teleport needs its own ADR),
+  heterogeneous enhanced navigation between Live and Inertia, complete
+  external-widget lifecycle parity, and selection restoration across editors,
+  ranges, shadow roots or iframes. The multiple-select change is recorded under
+  "Evidence and compatibility" below.
+
 ## Evidence and compatibility
 
 The multiple-select amendment uses bounded unique scalar arrays with ordered equality and value-membership projection, preserving array order until the next native control read. Arbitrary deep equality, generic object setters, ambiguous duplicate/coerced option values and checkbox/file arrays were rejected to keep state shape and DOM projection deterministic. Aliases require identical array shape/cast but may expose different catalogs; unknown newer values remain in state for server validation. Native reset aliases require equal ordered defaults. This adds bounded per-control validation work and changes previously rejected multiple model controls into supported explicit bindings; see [rules and tests](../guides/multiple-select.md). A two-pass TypeScript build strips source comments only from browser JavaScript, retaining declaration JSDoc and maps to stay inside the unchanged runtime size budget.

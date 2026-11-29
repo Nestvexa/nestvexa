@@ -2,6 +2,8 @@ export { I18nError, type I18nErrorCode } from './errors.js';
 export type { TextDirection } from './locale.js';
 export {
   I18n,
+  type I18nFeatureCapability,
+  type I18nFeatureRegistry,
   type I18nOptions,
   type I18nView,
   type I18nContext,

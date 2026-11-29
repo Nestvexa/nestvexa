@@ -22,7 +22,7 @@ await configureNestvexa(app);
 
 `views.namespaces` and `views.themes` (name -> directory maps) configure the umbrella's Handlebars engine: `@Render('admin::dashboard')` resolves inside the `admin` directory on Express and Fastify, an application file at `<root>/vendor/admin/dashboard.hbs` overrides it, and `engine.render(view, model, { theme })` (inject `HbsEngine`) selects a registered theme override directory. `configureNestvexa(app, { errorPages: { views: { '404': 'errors/404', '5xx': 'errors/500' } } })` installs the opt-in `ViewErrorPageFilter` with the umbrella engine as renderer: browser page requests get the error view, API, Live and action calls keep Nest's JSON body, and `development: true` shows the diagnostic page with the failing template and line. Options are accepted on the first call only. Without `errorPages` no filter is installed. Permission helpers (`permissionHelpers`, `grantPermissions`) come from `@nestvexa/views` through the umbrella exports. See [namespaces and themes](../../docs/guides/template-engines.md#namespaces-and-themes), [error pages](../../docs/guides/template-engines.md#error-pages) and the [views tour](../../examples/views-tour/README.md).
 
-Other template engines render next to HBS with `await registerViewEngine(app, 'ejs', ejsEngine)` (any adapter with `render` and `renderFile`, such as `@nestvexa/engine-ejs`, `-pug` or `-nunjucks`): `@Render('pages/report.ejs')` uses the adapter, views without that extension keep HBS. Express registers it with `app.engine()`; on Fastify the `reply.view` decorator installed by `configureNestvexa` dispatches by extension. Invalid extensions, `hbs` and duplicate registrations are rejected. See [template engines](../../docs/guides/template-engines.md).
+Other template engines render next to HBS with `await registerViewEngine(app, 'ejs', ejsEngine)` (any adapter with `render` and `renderFile`, such as `@nestvexa/engine-ejs`, `-pug` or `-nunjucks`): `@Render('pages/report.ejs')` uses the adapter, views without that extension keep HBS. Express registers it with `app.engine()`; on Fastify the `reply.view` decorator installed by `configureNestvexa` dispatches by extension. Invalid extensions, `hbs` and duplicate registrations are rejected. Each engine is listed in `NestvexaRegistry` (and devtools `kernel.features`) as `views.<extension>` with its `name` as renderer and its `ViewCapabilities` as capabilities; pass `{ package }` as the fourth argument to name a third-party package (first-party adapters default to `@nestvexa/engine-<name>`). Register engines before `app.init()`/`app.listen()`: afterwards the registry is sealed and the call fails with `REGISTRY_SEALED`. See [template engines](../../docs/guides/template-engines.md).
 
 ## Public API and defaults
 
@@ -79,6 +79,13 @@ For standalone asset registration, serve an application-owned external boot scri
 Fastify integration uses a public reply decorator; it rejects an existing `reply.view` owner. Express integration registers the HBS engine and view root. Configure once before starting the server. App-owned normal Nest guard/pipe/interceptor behavior remains intact because no controller invocation is replaced.
 
 ## Security and performance
+
+`configureNestvexa(app, { http })` bounds slow clients on the host's Node
+server (Express and Fastify): a request head must arrive within
+`headersTimeoutMs` (default 30 s) and its body within `requestTimeoutMs`
+(default 300 s), or the client gets `408` and the connection is closed. Pass
+`http: false` to leave the server alone. See
+[slow clients](../../docs/security/guide.md#slow-clients).
 
 Templates are trusted code; interpolation escapes, triple braces do not. The MVC and asset modules install no action endpoint or automatic CSRF middleware. Request filenames never become arbitrary filesystem paths; maps, declarations and package metadata are outside the asset catalog. Content-hash URLs identify cache versions and never authorize anything; integrity protection comes from the `integrity` manifest metadata (`browser: { integrity: true }` adds integrity-checked boot and modulepreload tags). Preserve third-party license comments in the served Alpine build. See [security hardening](../../docs/security/hardening.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 

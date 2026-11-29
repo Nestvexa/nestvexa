@@ -17,6 +17,7 @@ export { assertLiveComponentName } from '@nestvexa/live'; // see its report
 export { assertViewAliases } from '@nestvexa/views'; // see its report
 export { assetHelpers } from '@nestvexa/views'; // see its report
 export { BigIntSynthesizer } from '@nestvexa/live'; // see its report
+export { boundHttpServer } from '@nestvexa/core'; // see its report
 export { buildPath } from '@nestvexa/core'; // see its report
 export { checkWritablePaths } from '@nestvexa/live'; // see its report
 export { ChildReference } from '@nestvexa/live'; // see its report
@@ -33,6 +34,7 @@ declare function configureNestvexa(app: INestApplication, options?: ConfigureNes
 // ConfigureNestvexaOptions
 interface ConfigureNestvexaOptions {
     readonly errorPages?: NestvexaErrorPageOptions;
+    readonly http?: HttpServerBounds | false;
 }
 
 export { consumeLiveFlash } from '@nestvexa/live'; // see its report
@@ -86,6 +88,7 @@ export { grantPermissions } from '@nestvexa/views'; // see its report
 export { HbsEngine } from '@nestvexa/engine-hbs'; // see its report
 export { helperArguments } from '@nestvexa/views'; // see its report
 export { HelperArguments } from '@nestvexa/views'; // see its report
+export { HttpServerBounds } from '@nestvexa/core'; // see its report
 export { invokeViewHelper } from '@nestvexa/views'; // see its report
 export { isLiveActionCoordination } from '@nestvexa/live'; // see its report
 export { isLiveStateStore } from '@nestvexa/live'; // see its report
@@ -128,6 +131,7 @@ export { LiveModuleOptions } from '@nestvexa/live'; // see its report
 export { LivePolicyKind } from '@nestvexa/live'; // see its report
 export { LivePolicyRegistry } from '@nestvexa/live'; // see its report
 export { LiveProtocolError } from '@nestvexa/live'; // see its report
+export { LiveRealtimeTransport } from '@nestvexa/live'; // see its report
 export { LiveRenderContext } from '@nestvexa/live'; // see its report
 export { LiveRenderInspection } from '@nestvexa/live'; // see its report
 export { LiveRequest } from '@nestvexa/live'; // see its report
@@ -248,7 +252,9 @@ declare class NestvexaViewContextInterceptor implements NestInterceptor {
     intercept(context: ExecutionContext, next: CallHandler): Observable<unknown>;
 }
 
+export { NormalizedHttpServerBounds } from '@nestvexa/core'; // see its report
 export { NormalizedNestvexaOptions } from '@nestvexa/core'; // see its report
+export { normalizeHttpServerBounds } from '@nestvexa/core'; // see its report
 export { normalizeOptions } from '@nestvexa/core'; // see its report
 export { normalizeQualifiedViewId } from '@nestvexa/views'; // see its report
 export { normalizeViewId } from '@nestvexa/views'; // see its report
@@ -284,7 +290,12 @@ export { RedactionOptions } from '@nestvexa/core'; // see its report
 export { Redactor } from '@nestvexa/core'; // see its report
 export { redirectLive } from '@nestvexa/live'; // see its report
 // registerViewEngine
-declare function registerViewEngine(app: INestApplication, extension: string, engine: ViewEngineBridge): Promise<void>;
+declare function registerViewEngine(app: INestApplication, extension: string, engine: ViewEngineBridge, options?: RegisterViewEngineOptions): Promise<void>;
+
+// RegisterViewEngineOptions
+interface RegisterViewEngineOptions {
+    readonly package?: string;
+}
 
 export { renderErrorPage } from '@nestvexa/views'; // see its report
 export { Renderless } from '@nestvexa/live'; // see its report
@@ -345,6 +356,8 @@ export { ViewComposer } from '@nestvexa/views'; // see its report
 export { ViewEngineAdapter } from '@nestvexa/views'; // see its report
 // ViewEngineBridge
 interface ViewEngineBridge {
+    readonly name?: string;
+    readonly capabilities?: object;
     render(view: string, model: Record<string, unknown>): Promise<string>;
     renderFile(file: string, options: Record<string, unknown>, done: (error: Error | null, html?: string) => void): void;
     initialize?(): Promise<void>;

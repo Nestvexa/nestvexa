@@ -33,3 +33,12 @@ major ranges. Keep them pinned and tested; remove overrides when supported
 upstream constraints include a patched version. This is compatibility evidence
 for this repository's tooling, not all possible third-party ESLint configurations.
 Windows is the executed environment; Linux remains a separate release matrix gap.
+
+## Compatibility consequences
+
+- The override pins three development-tool dependency edges in
+  `pnpm-workspace.yaml` only. It is not in any published package manifest and
+  adds no runtime dependency, so applications that install Nestvexa packages are
+  unaffected by it, and removing it later does not change a published package.
+- The evidence (identical ESLint file selection and the gates above) covers this
+  repository's lint setup only, not other ESLint configurations.

@@ -67,6 +67,24 @@ the contract, and proof that several frameworks can share one Nest backend.
 - Upload, optimistic UI and universal actions are demonstrated only partially
   (uploads in React); see the phase notes.
 
+## Compatibility consequences
+
+- Each adapter takes its framework and official Inertia client as peers
+  (`@inertiajs/*` `^3.10.0` with React `^19`, Vue `^3.5` or Svelte `^5`, per
+  [ADR 0029](0029-peer-dependencies-and-singletons.md)). `vite` (`^8`) is an
+  optional peer of `@nestvexa/vite`, needed only in dev mode; Vite 8 is the
+  tested version.
+- Public declarations are self-contained (`InertiaPageLike`, `SsrRender`, …), so
+  NodeNext consumers can type-check them and upstream declaration changes do not
+  reach Nestvexa's types. They mirror the 3.10.0 upstream releases; applications
+  use the upstream types directly in their own components.
+- Svelte applications pass `createInertiaApp` to the adapter. That injection is
+  part of the adapter's API for as long as `@inertiajs/svelte` publishes only
+  the `svelte` export condition.
+- Not promised: a cross-framework SPA bridge (cross-root visits become full page
+  loads), hydration-mismatch reporting in Svelte production builds, and
+  Inertia client versions other than the tested ones.
+
 ## Verification
 
 `tests/vite-*.test.ts`, `tests/{react,vue,svelte}-adapter.test.ts`, and

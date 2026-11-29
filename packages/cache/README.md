@@ -199,6 +199,17 @@ namespace and scope kind only: never keys, bindings, tenants or values.
 computation with namespace, scope, reason (`miss`/`refresh`) and duration.
 Exceptions thrown by either hook are ignored.
 
+## Kernel registry
+
+`new Cache({ featureRegistry, featureName? })` declares the feature `cache` (or
+`featureName`, one per `Cache` instance) once in a kernel registry such as
+`NestvexaRegistry` from `@nestvexa/core`, with the capabilities `store`
+(degraded for the process-local `MemoryCacheStore`), `invalidation-events`
+(`onInvalidate`) and `instrumentation`. Devtools `kernel.features` lists it. The
+package imports no kernel code; build the cache in a provider factory that
+injects the registry. A registry that is not an object with
+`registerFeature(feature)` is refused.
+
 ## Security and correctness
 
 - Private values require an identity binding; keys contain only SHA-256 hashes

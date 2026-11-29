@@ -7,6 +7,11 @@ export {
   type RespBrokerOptions,
 } from './broker.js';
 export {
+  CircuitOpenError,
+  type CircuitBreakerOptions,
+  type CircuitState,
+} from './circuit-breaker.js';
+export {
   RealtimeHub,
   RealtimeRejection,
   type HubHooks,
@@ -28,6 +33,16 @@ export {
   type RealtimeModuleAsyncOptions,
   type RealtimeTransportName,
 } from './module.js';
+export {
+  MemoryNotificationStore,
+  RealtimeNotifications,
+  type NotificationEvent,
+  type NotificationInput,
+  type NotificationStore,
+  type NotificationsSnapshot,
+  type RealtimeNotification,
+  type RealtimeNotificationsOptions,
+} from './notifications.js';
 export {
   MemoryPresenceStore,
   type PresenceEntry,

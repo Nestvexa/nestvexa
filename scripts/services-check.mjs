@@ -3,8 +3,9 @@
 // Redis job queue (including a killed worker process), presence across
 // processes with expiry of a killed one, server-action idempotency across
 // processes (RedisActionIdempotencyStore), the shared cache store
-// (RedisCacheStore), the multi-replica browser acceptance
-// suite (Express and Fastify), S3-compatible storage and clamd.
+// (RedisCacheStore), shared Live downloads, the multi-replica browser
+// acceptance suite (Express and Fastify), a two-replica SSE load smoke
+// (latency and loss reported, not gated), S3-compatible storage and clamd.
 // Each section runs only when its environment variables are present; the
 // report records exactly which services were exercised. See
 // docs/guides/production-services.md for the Docker commands.
@@ -15,7 +16,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
-import { RespRealtimeBroker } from '../packages/realtime/dist/index.js';
+import { performance } from 'node:perf_hooks';
+import {
+  CircuitOpenError,
+  RespRealtimeBroker,
+} from '../packages/realtime/dist/index.js';
 import {
   RedisLiveStore,
   RespConnection,
@@ -142,6 +147,172 @@ process.stdin.resume();`,
       await publisher.close();
     } finally {
       child.stdin.end();
+      child.kill();
+    }
+  });
+
+/** `docker stop|start <container>`, bounded for a loaded Docker Desktop host. */
+const docker = (action, container) => {
+  const result = spawnSync('docker', [action, container], {
+    encoding: 'utf8',
+    timeout: 300_000,
+  });
+  if (result.status !== 0)
+    throw new Error(
+      `docker ${action} failed: ` + (result.error?.message ?? result.stderr),
+    );
+};
+/** Wait until a real Redis answers PING again after `docker start`. */
+const redisBack = async (port) => {
+  const ready = new RespConnection({ port, commandTimeoutMs: 2000 });
+  const deadline = Date.now() + 120_000;
+  try {
+    while ((await ready.command('PING').catch(() => '')) !== 'PONG') {
+      if (Date.now() > deadline) throw new Error('Redis did not come back');
+      await delay(500);
+    }
+  } finally {
+    await ready.close();
+  }
+};
+
+// QA-018: the pub/sub broker's circuit breaker against a real Redis that is
+// stopped (not restarted) and started again.
+if (env.NESTVEXA_REDIS_PORT && env.NESTVEXA_REDIS_CONTAINER)
+  await check('redis-broker-breaker', async (step) => {
+    const port = Number(env.NESTVEXA_REDIS_PORT);
+    const container = env.NESTVEXA_REDIS_CONTAINER;
+    const prefix = 'nvbreaker' + randomBytes(4).toString('hex') + ':';
+    const subscriber = new RespRealtimeBroker({
+      port,
+      prefix,
+      commandTimeoutMs: 1000,
+      circuitBreaker: { failureThreshold: 3, cooldownMs: 1000 },
+    });
+    const publisher = new RespRealtimeBroker({ port, prefix });
+    const received = [];
+    try {
+      await subscriber.subscribe('board:1', (event) =>
+        received.push(event.data),
+      );
+      await publisher.publish('board:1', { n: 0 });
+      await waitFor(() => received.length === 1, 'delivery before the stop');
+      docker('stop', container);
+      try {
+        await waitFor(() => !subscriber.subscribed, 'subscriber disconnect');
+        for (let attempt = 0; attempt < 3; attempt++)
+          await subscriber.publish('board:1', { n: attempt }).then(
+            () => {
+              throw new Error('publish succeeded while Redis was stopped');
+            },
+            (error) => {
+              if (error instanceof CircuitOpenError) throw error;
+            },
+          );
+        if (subscriber.circuit !== 'open')
+          throw new Error(`circuit is ${subscriber.circuit}, expected open`);
+        const started = performance.now();
+        for (const attempt of [
+          () => subscriber.publish('board:1', 1),
+          () => subscriber.ping(),
+          () => subscriber.subscribe('board:2', () => undefined),
+        ]) {
+          const error = await attempt().then(
+            () => undefined,
+            (caught) => caught,
+          );
+          if (!(error instanceof CircuitOpenError))
+            throw new Error('expected CircuitOpenError while open');
+        }
+        const elapsed = performance.now() - started;
+        if (elapsed > 100)
+          throw new Error(`fail-fast took ${Math.round(elapsed)} ms`);
+        step(
+          'publish, ping and a new subscribe failed fast with CircuitOpenError while Redis was stopped',
+        );
+      } finally {
+        docker('start', container);
+      }
+      await redisBack(port);
+      // The subscriber reconnect after the cooldown is the probe: it closes
+      // the circuit and restores the channel without any publish.
+      await waitFor(
+        () => subscriber.subscribed && subscriber.circuit === 'closed',
+        'subscriber reconnect closing the circuit',
+        30_000,
+      );
+      let delivered = false;
+      const end = Date.now() + 20_000;
+      for (let n = 100; Date.now() < end && !delivered; n++) {
+        await publisher.publish('board:1', { n }).catch(() => undefined);
+        await delay(200);
+        delivered = received.some((data) => (data?.n ?? 0) >= 100);
+      }
+      if (!delivered) throw new Error('No delivery after Redis started');
+      await subscriber.publish('board:1', { n: -1 });
+      await subscriber.ping();
+      step(
+        'after Redis started, the resubscribe probe closed the circuit, delivery resumed and publish/ping succeed',
+      );
+    } finally {
+      await subscriber.close();
+      await publisher.close();
+    }
+  });
+
+// QA-020: examples/distributed-live readiness against a real Redis that is
+// stopped and started (liveness must stay up throughout).
+if (env.NESTVEXA_REDIS_PORT && env.NESTVEXA_REDIS_CONTAINER)
+  await check('distributed-readiness', async (step) => {
+    const port = Number(env.NESTVEXA_REDIS_PORT);
+    const container = env.NESTVEXA_REDIS_CONTAINER;
+    const appPort = Number(env.NESTVEXA_READINESS_PORT ?? 3290);
+    const base = `http://127.0.0.1:${appPort}`;
+    const child = spawn(process.execPath, ['dist/main.js'], {
+      cwd: new URL('../examples/distributed-live/', import.meta.url),
+      env: {
+        ...env,
+        NODE_OPTIONS: '',
+        NODE_ENV: 'production',
+        PORT: String(appPort),
+        REDIS_PORT: String(port),
+        REDIS_PREFIX: 'nvready' + randomBytes(4).toString('hex') + ':',
+        REALTIME_SECRET: randomBytes(32).toString('base64url'),
+        IDENTITY_SECRET: randomBytes(32).toString('base64url'),
+      },
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
+    const status = (path) =>
+      fetch(base + path).then(
+        (response) => response.status,
+        () => 0,
+      );
+    const becomes = async (code, ms = 60_000) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if ((await status('/readyz')) === code) return;
+        await delay(250);
+      }
+      throw new Error(`/readyz did not return ${code}`);
+    };
+    try {
+      await becomes(200, 120_000);
+      await fetch(base + '/');
+      await becomes(200);
+      step('replica ready: /readyz 200 with Redis up');
+      docker('stop', container);
+      try {
+        await becomes(503);
+        if ((await status('/healthz')) !== 200)
+          throw new Error('/healthz failed while Redis was stopped');
+        step('/readyz 503 and /healthz 200 while Redis was stopped');
+      } finally {
+        docker('start', container);
+      }
+      await redisBack(port);
+      await becomes(200);
+      step('/readyz recovered to 200 after Redis started');
+    } finally {
       child.kill();
     }
   });
@@ -756,22 +927,27 @@ if (env.NESTVEXA_REDIS_PORT)
         await delay(200);
         return { runs };
       };
-      const [first, second] = await Promise.all([
+      // Either instance may win the lock (under load B's lookup can reach
+      // Redis first); the guarantee is one computation whose value every
+      // caller receives, with the loser reporting `coalesced`.
+      const results = await Promise.all([
         a.lookup(parts, config, load),
         delay(30).then(() => b.lookup(parts, config, load)),
       ]);
+      const statuses = results.map((result) => result.status).sort();
       if (
         runs !== 1 ||
-        first.status !== 'miss' ||
-        second.status !== 'coalesced'
+        results.some((result) => result.value.runs !== 1) ||
+        statuses.join('/') !== 'coalesced/miss'
       )
         throw new Error(
-          `stampede lock: ${runs} runs, ${first.status}/${second.status}`,
+          `stampede lock: ${runs} runs, ${results.map((result) => `${result.status}:${result.value.runs}`).join('/')}`,
         );
-      if ((await b.lookup(parts, config, load)).status !== 'hit')
-        throw new Error('B did not hit the entry A stored');
+      for (const instance of [a, b])
+        if ((await instance.lookup(parts, config, load)).status !== 'hit')
+          throw new Error('an instance did not hit the shared entry');
       step(
-        'concurrent misses on two instances compute once (Redis lock); the other instance hits',
+        'concurrent misses on two instances compute once (Redis lock, either instance may win); both callers get the value and both instances then hit',
       );
       if ((await b.invalidate(['products:tenant-a'])) !== 1)
         throw new Error('invalidation did not remove the shared entry');
@@ -860,6 +1036,286 @@ if (env.NESTVEXA_REDIS_PORT && env.NESTVEXA_SERVICES_BROWSER !== '0')
     step(
       `${passed} browser tests passed: cross-replica refresh over SSE and WebSocket on Express and Fastify; Live state continues across replicas and adapters; idempotent retry replays on another replica; identity lock held across replicas and released; cross-identity isolation; presence across four replicas; reconnect after a dropped load balancer without duplicates; no leaked connections; showcase on two instances (cross-instance dashboard refresh and notifications, workspace isolation)`,
     );
+  });
+
+if (env.NESTVEXA_REDIS_PORT)
+  await check('redis-live-downloads', async (step) => {
+    // LIVE-007: single-use download attachments shared through
+    // LiveActionCoordination records, so a download URL (also one replayed
+    // by an idempotent retry on another replica) works on every replica.
+    const { putSharedDownload, takeSharedDownload } =
+      await import('../packages/live/dist/downloads.js');
+    const options = redisOptions('nvdl' + randomBytes(4).toString('hex') + ':');
+    const a = new RedisLiveStore(options);
+    const b = new RedisLiveStore(options);
+    const owner = createHash('sha256').update('tenant-a/alice').digest();
+    const intruder = createHash('sha256').update('tenant-a/bob').digest();
+    // 1.5 MB: three sealed 512 KiB chunks plus a manifest.
+    const body = randomBytes(1_500_000);
+    const token = randomBytes(32).toString('base64url');
+    try {
+      await putSharedDownload(
+        a,
+        token,
+        owner,
+        'invoice',
+        {
+          filename: 'invoice.pdf',
+          contentType: 'application/pdf',
+          body: new Uint8Array(body),
+        },
+        60_000,
+      );
+      if (await takeSharedDownload(b, token, intruder, 'invoice'))
+        throw new Error('another identity was served the download');
+      if (await takeSharedDownload(b, token, owner, 'other-component'))
+        throw new Error('another component was served the download');
+      const served = await takeSharedDownload(b, token, owner, 'invoice');
+      if (!served || !Buffer.from(served.body).equals(body))
+        throw new Error('download written by A not served intact by B');
+      step(
+        'a 1.5 MB download written by one replica is served intact by another, owner and component checked first',
+      );
+      if (await takeSharedDownload(a, token, owner, 'invoice'))
+        throw new Error('a consumed download was served again');
+      step('the token is single-use across replicas');
+      const racing = randomBytes(32).toString('base64url');
+      await putSharedDownload(
+        a,
+        racing,
+        owner,
+        'invoice',
+        {
+          filename: 'x.txt',
+          contentType: 'text/plain',
+          body: new Uint8Array(Buffer.from('once')),
+        },
+        60_000,
+      );
+      const results = await Promise.all([
+        takeSharedDownload(a, racing, owner, 'invoice'),
+        takeSharedDownload(b, racing, owner, 'invoice'),
+      ]);
+      if (results.filter(Boolean).length !== 1)
+        throw new Error('two concurrent fetches were both served or neither');
+      step('two concurrent fetches on two replicas: exactly one is served');
+      const short = randomBytes(32).toString('base64url');
+      await putSharedDownload(
+        a,
+        short,
+        owner,
+        'invoice',
+        {
+          filename: 'x.txt',
+          contentType: 'text/plain',
+          body: new Uint8Array(Buffer.from('late')),
+        },
+        800,
+      );
+      await delay(1200);
+      if (await takeSharedDownload(b, short, owner, 'invoice'))
+        throw new Error('an expired download was served');
+      step('records expire with the download lifetime (Redis PX)');
+    } finally {
+      await a.close();
+      await b.close();
+    }
+  });
+
+if (env.NESTVEXA_REDIS_PORT && env.NESTVEXA_SERVICES_LOAD !== '0')
+  await check('redis-realtime-load', async (step) => {
+    // REAL-014 load smoke: two distributed-live replicas (Express and
+    // Fastify) on one Redis, many SSE clients split across them, events
+    // published on one replica. Reports delivery latency and loss; it has
+    // no pass threshold (only "every replica delivered something").
+    const basePort = Number(env.NESTVEXA_LOAD_BASE_PORT ?? 3240);
+    const clients = Number(env.NESTVEXA_LOAD_CLIENTS ?? 200);
+    const events = Number(env.NESTVEXA_LOAD_EVENTS ?? 50);
+    const payload = Number(env.NESTVEXA_LOAD_BYTES ?? 1000);
+    const replicaEnv = {
+      ...env,
+      NODE_OPTIONS: '',
+      REDIS_HOST: env.NESTVEXA_REDIS_HOST ?? '127.0.0.1',
+      REDIS_PORT: env.NESTVEXA_REDIS_PORT,
+      ...(env.NESTVEXA_REDIS_PASSWORD
+        ? { REDIS_PASSWORD: env.NESTVEXA_REDIS_PASSWORD }
+        : {}),
+      REDIS_PREFIX: 'nvload' + randomBytes(4).toString('hex') + ':',
+      REALTIME_SECRET: randomBytes(48).toString('base64url'),
+      IDENTITY_SECRET: randomBytes(48).toString('base64url'),
+      ACCEPTANCE_LOAD_TOOLS: '1',
+      REALTIME_TRANSPORT: 'sse',
+    };
+    const replicas = ['express', 'fastify'].map((adapter, index) => {
+      const port = basePort + index;
+      const proc = spawn(
+        process.execPath,
+        ['examples/distributed-live/dist/main.js'],
+        {
+          env: {
+            ...replicaEnv,
+            PORT: String(port),
+            PUBLIC_ORIGIN: `http://127.0.0.1:${port}`,
+            REPLICA: String.fromCharCode(97 + index),
+            HTTP_ADAPTER: adapter,
+          },
+          stdio: ['ignore', 'ignore', 'inherit'],
+        },
+      );
+      return { adapter, port, proc, base: `http://127.0.0.1:${port}` };
+    });
+    const { request } = await import('node:http');
+    const streams = [];
+    try {
+      for (const replica of replicas) {
+        const deadline = Date.now() + 180_000;
+        for (;;) {
+          const ready = await fetch(`${replica.base}/api/health`).then(
+            (response) => response.ok,
+            () => false,
+          );
+          if (ready) break;
+          if (Date.now() > deadline || replica.proc.exitCode !== null)
+            throw new Error(`replica on ${replica.port} did not start`);
+          await delay(250);
+        }
+      }
+      step(
+        `two replicas (Express ${replicas[0].port}, Fastify ${replicas[1].port}) on one Redis`,
+      );
+      // Each client is its own guest: a cookie and a signed board token.
+      const open = async (replica) => {
+        const page = await fetch(replica.base);
+        const cookie = (page.headers.get('set-cookie') ?? '').split(';')[0];
+        const html = await page.text();
+        const token =
+          /data-nv-name="replica-board"[^>]*?data-nv-realtime="([^"]+)"/.exec(
+            html,
+          )?.[1];
+        if (!token) throw new Error('no realtime token in the page');
+        return new Promise((resolve, reject) => {
+          const client = {
+            replica: replica.adapter,
+            ready: false,
+            received: new Map(),
+            close: () => undefined,
+          };
+          let rest = '';
+          const req = request(
+            `${replica.base}/_nestvexa/realtime/sse?t=${encodeURIComponent(token)}`,
+            { headers: { cookie } },
+            (response) => {
+              if (response.statusCode !== 200) {
+                reject(new Error(`SSE status ${response.statusCode}`));
+                return;
+              }
+              response.on('data', (chunk) => {
+                const now = Date.now();
+                const frames = (rest + chunk.toString()).split('\n\n');
+                rest = frames.pop() ?? '';
+                for (const frame of frames) {
+                  if (frame.includes('event: ready')) client.ready = true;
+                  const load = /"load":(\d+)/.exec(frame);
+                  const at = /"at":(\d+)/.exec(frame);
+                  if (load && at && !client.received.has(Number(load[1])))
+                    client.received.set(Number(load[1]), now - Number(at[1]));
+                }
+              });
+              client.close = () => req.destroy();
+              resolve(client);
+            },
+          );
+          req.on('error', (error) =>
+            client.ready ? undefined : reject(error),
+          );
+          req.end();
+        });
+      };
+      for (let index = 0; index < clients; index++)
+        streams.push(await open(replicas[index % replicas.length]));
+      await waitFor(
+        () => streams.every((client) => client.ready),
+        'every SSE client ready',
+        60_000,
+      );
+      step(`${clients} SSE clients subscribed, split across both replicas`);
+      // Published on the Express replica in batches of 10; one turn each.
+      const started = Date.now();
+      for (let offset = 0; offset < events; offset += 10) {
+        const response = await fetch(
+          `${replicas[0].base}/api/load/broadcast?count=${Math.min(10, events - offset)}&offset=${offset}&bytes=${payload}`,
+          { method: 'POST' },
+        );
+        if (!response.ok)
+          throw new Error(`broadcast failed with ${response.status}`);
+        await delay(100);
+      }
+      const expected = clients * events;
+      await waitFor(
+        () =>
+          streams.reduce((sum, client) => sum + client.received.size, 0) ===
+          expected,
+        'deliveries',
+        30_000,
+      ).catch(() => undefined);
+      const latencies = streams
+        .flatMap((client) => [...client.received.values()])
+        .sort((x, y) => x - y);
+      const at = (fraction) =>
+        latencies[
+          Math.min(
+            latencies.length - 1,
+            Math.floor(latencies.length * fraction),
+          )
+        ] ?? NaN;
+      const byReplica = Object.fromEntries(
+        replicas.map(({ adapter }) => {
+          const own = streams.filter((client) => client.replica === adapter);
+          const got = own.reduce(
+            (sum, client) => sum + client.received.size,
+            0,
+          );
+          return [
+            adapter,
+            {
+              clients: own.length,
+              delivered: got,
+              expected: own.length * events,
+            },
+          ];
+        }),
+      );
+      const delivered = latencies.length;
+      const metrics = {
+        clients,
+        events,
+        payloadBytes: payload,
+        expected,
+        delivered,
+        lost: expected - delivered,
+        lossRate: Number(((expected - delivered) / expected).toFixed(4)),
+        latencyMs: {
+          p50: at(0.5),
+          p95: at(0.95),
+          p99: at(0.99),
+          max: latencies.at(-1) ?? NaN,
+        },
+        elapsedMs: Date.now() - started,
+        byReplica,
+      };
+      report.load = metrics;
+      console.log('redis-realtime-load metrics: ' + JSON.stringify(metrics));
+      if (!Object.values(byReplica).every((entry) => entry.delivered > 0))
+        throw new Error(
+          'a replica delivered nothing: ' + JSON.stringify(byReplica),
+        );
+      step(
+        `delivered ${delivered}/${expected} (loss ${metrics.lossRate}); latency p50 ${metrics.latencyMs.p50} ms, p95 ${metrics.latencyMs.p95} ms, p99 ${metrics.latencyMs.p99} ms, max ${metrics.latencyMs.max} ms (reported, not gated)`,
+      );
+    } finally {
+      for (const client of streams) client.close();
+      for (const replica of replicas) replica.proc.kill();
+    }
   });
 
 if (env.NESTVEXA_S3_ENDPOINT)

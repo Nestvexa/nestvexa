@@ -114,3 +114,21 @@ SRI digests of served bytes), `tests/browser/client-chunks.spec.ts` (Chromium,
 Firefox and WebKit: no chunk on core pages, one chunk on use, nonce-only CSP,
 Trusted Types with `nv:navigate`, refused tampered chunk, upload/realtime/stream
 chunks on their pages), `pnpm size:check`.
+
+## Compatibility consequences
+
+- The chunk file names are fixed and listed in `CLIENT_MODULES`.
+  `nestvexa/assets` serves them in the same content-addressed version as the
+  entry, so entry and chunks cannot skew; a custom asset route must serve every
+  file in `CLIENT_MODULES` ([client assets](../guides/client-assets.md)).
+- The canonical `boot.js` is unchanged. The import map is rendered only with
+  `browser: { integrity: true }`.
+- Browsers need module scripts, dynamic `import()` and import maps; there is no
+  legacy bundle ([compatibility reference](../reference/compatibility.md)).
+  Import-map `integrity` is optional and ignored by browsers without support.
+- Bundlers that consume `@nestvexa/client` see the literal dynamic imports and
+  emit their own chunks.
+- Not promised: bundle bytes within the gates (outside the semver surface in the
+  [versioning policy](../release/versioning-and-deprecation.md)), and immediate
+  registration of components that use `nv:sort`, `nv:stream` or `nv:upload`;
+  code that reads handle state right after boot must wait for registration.

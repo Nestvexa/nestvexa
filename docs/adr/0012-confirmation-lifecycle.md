@@ -40,6 +40,19 @@ early. Input can change while a custom dialog is pending; dispatch intentionally
 uses the current validated state. `.once` consumes the approval attempt, matching
 existing event invocation semantics, so cancellation does not reset `.once`.
 
+## Compatibility consequences
+
+- `nv:confirm` and the `confirm` and `confirmationTimeoutMs` options of the
+  browser client are additive client-only API. The server receives the same
+  action request with or without confirmation, so servers and stores need no
+  change.
+- There is no "confirmed" request flag: applications must not treat
+  confirmation as authorization or consent, and server checks do not depend on
+  it.
+- Not promised: native browser-chrome behaviour across platforms, or
+  screen-reader certification of host dialogs (see "Compatibility and evidence"
+  below and the [`nv:confirm` reference](../reference/nv-confirm.md)).
+
 ## Compatibility and evidence
 
 The optional callback/deadline and directive are additive alpha APIs; wire protocol,

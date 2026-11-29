@@ -43,7 +43,11 @@ import { createNavigationController } from './navigation.js';
 // features are bundled into the entry; their controllers and structural
 // validators load on demand (see `loadFeature`).
 import { tokenChannels } from './realtime.js';
-import type { RealtimeController, RealtimeEndpoint } from './realtime.js';
+import type {
+  RealtimeController,
+  RealtimeEndpoint,
+  RealtimeTransport,
+} from './realtime.js';
 import { parseOptimisticDirective, projectOptimistic } from './optimistic.js';
 import type { LiveActionInput } from './action-input.js';
 export type { LiveActionInput } from './action-input.js';
@@ -118,6 +122,14 @@ export interface LiveClientOptions {
   readonly requestTimeoutMs?: number;
   /** Opt-in timings only; no DOM, identities, tokens, URLs, state or action names. Sink errors are isolated. */
   readonly onDiagnostic?: (event: LiveDiagnostic) => void;
+  /**
+   * Send a W3C `traceparent` header with each Live request so the server
+   * joins the browser's trace. `true` starts a new sampled trace per
+   * request; a function returns the header from a browser tracing SDK
+   * (malformed values are not sent). The server treats it as untrusted
+   * correlation data only, never for authorization.
+   */
+  readonly tracing?: boolean | (() => string | undefined);
   /** Trusted custom dialog. Default: native window.confirm; only literal true approves. */
   readonly confirm?: LiveConfirm;
   /** Approval deadline, 1–300000ms; default 30000ms. No request is sent on expiry. */
@@ -158,6 +170,14 @@ export interface LiveDiagnostic {
   readonly phase: 'queue' | 'request' | 'morph';
   readonly outcome: 'succeeded' | 'failed' | 'cancelled';
   readonly milliseconds: number;
+  /** Registered component name (public, as in `data-nv-component`). */
+  readonly component?: string;
+  /** `request` phase: request body bytes. */
+  readonly requestBytes?: number;
+  /** `request` phase: response body bytes read, when a response arrived. */
+  readonly responseBytes?: number;
+  /** Trace id of the `traceparent` sent with the request (`tracing` option). */
+  readonly traceId?: string;
 }
 /**
  * Detail of the bubbling `nestvexa:request` event dispatched on a component
@@ -587,6 +607,39 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
   const window = view;
   const transport = options.fetch ?? window.fetch.bind(window);
   const timeout = requestTimeout(options.requestTimeoutMs);
+  const tracing = options.tracing;
+  if (
+    tracing !== undefined &&
+    typeof tracing !== 'boolean' &&
+    typeof tracing !== 'function'
+  )
+    throw new LiveClientError(
+      'DIRECTIVE',
+      'tracing must be a boolean or a function',
+    );
+  /** A validated version-00 `traceparent` for one request, or undefined. */
+  function traceparent(): string | undefined {
+    let value: unknown;
+    if (tracing === true) {
+      const hex = (size: number) =>
+        Array.from(
+          window.crypto.getRandomValues(new Uint8Array(size)),
+          (byte) => byte.toString(16).padStart(2, '0'),
+        ).join('');
+      value = `00-${hex(16)}-${hex(8)}-01`;
+    } else if (tracing)
+      try {
+        value = tracing();
+      } catch {
+        // A failing tracing SDK never blocks the request.
+      }
+    return typeof value === 'string' &&
+      /^00-(?!0{32}-)[0-9a-f]{32}-(?!0{16}-)[0-9a-f]{16}-[0-9a-f]{2}$/.test(
+        value,
+      )
+      ? value
+      : undefined;
+  }
   const initLimit = options.maxInitializations ?? 64;
   if (!Number.isSafeInteger(initLimit) || initLimit < 1 || initLimit > 1000)
     throw new LiveClientError(
@@ -623,7 +676,8 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
   let sorting: SortController | undefined;
   let lazyObserver: IntersectionObserver | undefined;
   let navigation: ReturnType<typeof createNavigationController> | undefined;
-  let realtime: RealtimeController | undefined;
+  /** One connection per transport in use (page default or per component). */
+  const realtime = new Map<RealtimeTransport, RealtimeController>();
   const realtimeRefresh = new WeakMap<Component, number>();
   let lastRealtimeRenewal = 0;
   let streaming: StreamController | undefined;
@@ -1143,9 +1197,11 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
   function startRealtime(
     module: FeatureModules['realtime'],
     endpoint: RealtimeEndpoint,
+    group: RealtimeTransport,
   ): RealtimeController {
     return module.createRealtimeController({
       ...endpoint,
+      transport: group,
       window,
       fetch: transport,
       onMessage: (message) => {
@@ -1174,7 +1230,10 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
         }
         const listening = new Set<Component>();
         for (const state of components.values())
-          if (realtimeChannels(state).includes(message.channel)) {
+          if (
+            transportOf(state) === group &&
+            realtimeChannels(state).includes(message.channel)
+          ) {
             if (event && state.listeners.has(event.name)) listening.add(state);
             else invalidate(state);
           }
@@ -1447,6 +1506,7 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
     outcome: LiveDiagnostic['outcome'],
     start: number | undefined,
     end: number | undefined,
+    detail: Omit<LiveDiagnostic, 'phase' | 'outcome' | 'milliseconds'>,
   ): void {
     if (start === undefined || end === undefined || !options.onDiagnostic)
       return;
@@ -1458,6 +1518,7 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
           phase,
           outcome,
           milliseconds: Math.max(0, milliseconds),
+          ...detail,
         }),
       );
     } catch {
@@ -1539,7 +1600,8 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
       updates,
       input,
     });
-    if (new TextEncoder().encode(body).byteLength > 65_536)
+    const requestBytes = new TextEncoder().encode(body).byteLength;
+    if (requestBytes > 65_536)
       throw new LiveClientError(
         'DIRECTIVE',
         'Live request exceeds the 65536-byte envelope limit',
@@ -1552,7 +1614,10 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
       ? window.performance.now()
       : undefined;
     let responseAt: number | undefined;
+    let responseBytes: number | undefined;
     let morphAt: number | undefined;
+    // One trace per request: automatic retries resend the same header.
+    const trace = traceparent();
     let applied = false;
     let failed = false;
     /** The browser reported no connectivity, so nothing reached the server. */
@@ -1585,6 +1650,7 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
                 ...(resync
                   ? { 'x-nestvexa-resync': resync === true ? '1' : resync }
                   : {}),
+                ...(trace === undefined ? {} : { traceparent: trace }),
               },
               body,
             },
@@ -1595,6 +1661,9 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
               clearTimeout: (timer) => window.clearTimeout(timer),
             },
             timeout,
+            (bytes) => {
+              responseBytes = bytes;
+            },
           );
           break;
         } catch (error) {
@@ -1995,14 +2064,23 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
             ? 'cancelled'
             : 'failed';
       // Emit after application/cleanup: observers cannot interleave a partial morph.
-      diagnostic('queue', outcome, queuedAt, startedAt);
+      const detail = {
+        component: state.name,
+        ...(trace === undefined ? {} : { traceId: trace.slice(3, 35) }),
+      };
+      diagnostic('queue', outcome, queuedAt, startedAt, detail);
       diagnostic(
         'request',
         responseAt === undefined ? outcome : 'succeeded',
         startedAt,
         responseAt ?? finishedAt,
+        {
+          ...detail,
+          requestBytes,
+          ...(responseBytes === undefined ? {} : { responseBytes }),
+        },
       );
-      diagnostic('morph', outcome, morphAt, finishedAt);
+      diagnostic('morph', outcome, morphAt, finishedAt, detail);
       progress(state, { action: name, phase: 'end', outcome });
     }
   }
@@ -2402,27 +2480,48 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
       return [];
     }
   }
+  /**
+   * A component's transport: its server-rendered preference
+   * (`@LiveComponent({ realtime: { transport } })`) or the page default.
+   */
+  function transportOf(state: Component): RealtimeTransport {
+    const value = state.root.getAttribute('data-nv-realtime-transport');
+    return value === 'sse' ||
+      value === 'websocket' ||
+      value === 'polling' ||
+      value === 'auto'
+      ? value
+      : (options.realtime?.transport ?? 'auto');
+  }
   function refreshRealtime(): void {
     const endpoint = options.realtime;
     if (!mounted || !endpoint || root.nodeType !== 9) return;
-    const tokens: string[] = [];
+    const groups = new Map<RealtimeTransport, string[]>();
     for (const state of components.values()) {
       const token = state.root.getAttribute('data-nv-realtime');
-      if (token !== null && usable(state) && realtimeChannels(state).length)
-        tokens.push(token);
-    }
-    try {
-      if (!realtime) {
-        // The transport chunk loads with the first subscribed component.
-        if (!tokens.length) return;
-        const module = featureModules.realtime;
-        if (!module) {
-          requestFeatures(['realtime']);
-          return;
-        }
-        realtime = startRealtime(module, endpoint);
+      if (token !== null && usable(state) && realtimeChannels(state).length) {
+        const group = transportOf(state);
+        groups.set(group, [...(groups.get(group) ?? []), token]);
       }
-      realtime.update(tokens.slice(0, 32));
+    }
+    for (const group of realtime.keys())
+      if (!groups.has(group)) groups.set(group, []);
+    try {
+      for (const [group, tokens] of groups) {
+        let controller = realtime.get(group);
+        if (!controller) {
+          // The transport chunk loads with the first subscribed component.
+          if (!tokens.length) continue;
+          const module = featureModules.realtime;
+          if (!module) {
+            requestFeatures(['realtime']);
+            return;
+          }
+          controller = startRealtime(module, endpoint, group);
+          realtime.set(group, controller);
+        }
+        controller.update(tokens.slice(0, 32));
+      }
     } catch (error) {
       report(error, null);
     }
@@ -2885,8 +2984,8 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
       lazyObserver = undefined;
       navigation?.dispose();
       navigation = undefined;
-      realtime?.dispose();
-      realtime = undefined;
+      for (const controller of realtime.values()) controller.dispose();
+      realtime.clear();
       dispatcher?.dispose();
       dispatcher = undefined;
       direct.dispose();

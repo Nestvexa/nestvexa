@@ -53,3 +53,19 @@ Rejected: generating SBOMs from `node_modules` (non-reproducible, includes
 dev tooling) and publishing from a developer machine (no provenance, token on
 disk). Remaining gate: no package is published yet; publication waits for the
 owner's npm setup and the independent security review evidence.
+
+## Compatibility consequences
+
+- All public packages are versioned together (`0.1.0-alpha.0` today, one
+  Changesets `fixed` group, the `alpha` dist-tag), and mixed Nestvexa
+  versions in one application are unsupported. The semver policy takes effect
+  with 1.0; until then public API changes still need a changeset and migration
+  note ([versioning policy](../release/versioning-and-deprecation.md),
+  [ADR 0008](0008-compatibility-and-upgrades.md)).
+- Consumers import package roots and listed subpaths only. Each entry points
+  `import` and `default` at the same ESM file, so CommonJS hosts need Node
+  22.12+ `require(esm)`, and packages must not use top-level `await`.
+- `nestvexa/assets` URLs are content-hashed and immutable, but old URLs are not
+  served after a deploy; CDN retention is separate work.
+- No package is published yet. Package names, npm scope and repository URLs are
+  not promised until owner review.

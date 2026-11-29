@@ -49,6 +49,21 @@ graph-resolved; deadlines bound pending cached waits when the event loop can
 progress, without preempting unbounded host code. Native Promise assimilation remains
 trusted server execution rather than a deserialization sandbox.
 
+## Compatibility consequences
+
+- `@Computed()` and `ComputedOptions` are exported from both `@nestvexa/live`
+  and the `nestvexa` umbrella. Computed values add no wire field or browser
+  asset.
+- Memoization is the default (see below); `cache: false` restores evaluation on
+  every read. Changing a default again is a major change under the
+  [versioning policy](../release/versioning-and-deprecation.md); before 1.0 it
+  still needs a changeset and migration note
+  ([ADR 0008](0008-compatibility-and-upgrades.md)).
+- Registration rejects Nest policy, routing and parameter metadata on computed
+  members rather than accepting metadata that would never run.
+- Not promised: caches shared across requests or tenants, dependency tracking
+  of injected providers, or a performance improvement.
+
 ## Compatibility, failure modes and evidence
 
 The alpha default changes repeated getter evaluation into memoized reads. Hosts

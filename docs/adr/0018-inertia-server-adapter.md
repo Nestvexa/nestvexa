@@ -79,3 +79,18 @@ The Phase 9–11 work named in the status line has shipped. `@nestvexa/react`,
 official-server SSR. All of this is recorded in
 [ADR 0024](0024-frontend-adapters-and-ssr.md) and covered by
 `tests/vite-ssr.test.ts` and the `tests/browser/inertia-*.spec.ts` suites.
+
+## Compatibility consequences
+
+- Only Inertia protocol v3 is supported, with the official 3.x clients
+  (verified with 3.10.0). `@nestvexa/react`, `@nestvexa/vue` and
+  `@nestvexa/svelte` declare `^3.10.0` peers on their official client
+  ([ADR 0029](0029-peer-dependencies-and-singletons.md)). There is no v1/v2 mode,
+  and support for a later Inertia protocol major is not promised.
+- The adapter runs on Express and Fastify with Nest 12 and keeps the
+  controller's guards, pipes and filters.
+- Asset version strings are opaque and namespaced per root when several roots
+  exist; applications should not parse them. A mismatch is answered with `409`
+  before the handler.
+- The public API is `0.1.0-alpha.0` and may change before a stable release, with
+  a changeset and migration note ([ADR 0008](0008-compatibility-and-upgrades.md)).

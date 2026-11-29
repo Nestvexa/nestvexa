@@ -56,3 +56,21 @@ not use.
   [test matrix](../contributing/test-matrix.md).
 - Revisit if full CI time becomes the bottleneck, or if an owner-approved remote
   cache becomes available.
+
+## Compatibility consequences
+
+- Consumers see the packed tarballs, not the workspace: `pnpm pack` rewrites
+  `workspace:*` edges to versions, and the Changesets `fixed` group in
+  `.changeset/config.json` gives `nestvexa` and every public `@nestvexa/*`
+  package one coordinated version. Mixed Nestvexa versions in one application
+  are unsupported ([versioning policy](../release/versioning-and-deprecation.md)).
+- Each package compiles against its dependencies' emitted `.d.ts`, which is what
+  consumers see, and `pnpm api:check` compares those declarations with the
+  committed `api-reports/`.
+- pnpm, `minimumReleaseAge`, the root test layout and the repository scripts are
+  contributor tooling, not public surface. Packed tarballs are tested with npm
+  and pnpm installs; Yarn is untested
+  ([compatibility reference](../reference/compatibility.md)).
+- Replacing the tooling (for example adopting a task orchestrator or project
+  references) is not a consumer-visible change as long as the packed output and
+  API reports stay the same.
