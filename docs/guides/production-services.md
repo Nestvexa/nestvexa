@@ -12,8 +12,10 @@ are set are checked; the report names each exercised service and step.
 docker run -d --name nestvexa-redis -p 127.0.0.1:6379:6379 redis:7-alpine
 # Any S3-compatible server works; SeaweedFS is used here because public MinIO
 # images are no longer distributed on Docker Hub.
-docker run -d --name nestvexa-s3 -p 127.0.0.1:9000:8333   -e AWS_ACCESS_KEY_ID=nestvexa -e AWS_SECRET_ACCESS_KEY=nestvexa-secret   chrislusf/seaweedfs server -s3 -s3.port=8333 -dir=/data
-docker run -d --name nestvexa-clamd -p 127.0.0.1:3310:3310 clamav/clamav:stable
+docker run -d --name nestvexa-s3 -p 127.0.0.1:9000:8333 \
+  -e AWS_ACCESS_KEY_ID=nestvexa -e AWS_SECRET_ACCESS_KEY=nestvexa-secret \
+  chrislusf/seaweedfs:4.55 server -s3 -s3.port=8333 -ip.bind=0.0.0.0
+docker run -d --name nestvexa-clamd -p 127.0.0.1:3310:3310 clamav/clamav:1.5.5
 ```
 
 ClamAV downloads its signature database on first start; wait until
@@ -43,6 +45,23 @@ NESTVEXA_CLAMD_PORT=3310 pnpm test:services
 The admin identity creates the bucket on first write. The 2026-11-02 run used
 redis:7-alpine, chrislusf/seaweedfs (S3 API 4.50) and clamav/clamav:stable on
 Docker Desktop 29.1.3.
+
+## The checks in GitHub Actions
+
+`.github/workflows/services.yml` has one job per service, each with its own
+service container:
+
+| Job      | Image                                        | Ready when                                                                                                                        |
+| -------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `redis`  | `redis:7-alpine`                             | `redis-cli ping` answers                                                                                                          |
+| `s3`     | `chrislusf/seaweedfs:4.55`, pinned by digest | the S3 endpoint (8333) and the volume server (8080) both answer `/healthz`; the S3 endpoint alone answers before storage is ready |
+| `clamav` | `clamav/clamav:1.5.5`, pinned by digest      | `clamdcheck.sh` gets a `PONG`; failures in the first 6 minutes do not count, because clamd updates and loads its signatures first |
+
+The `s3` and `clamav` jobs build only the packages that
+`scripts/services-check.mjs` imports, and each uploads its own
+`services.json`. They were added without a local run: until one of their CI
+runs is green, the latest evidence for these two services is the 2026-11-02 run
+above. To update an image, change its version and digest together.
 
 ## Multi-replica acceptance test
 

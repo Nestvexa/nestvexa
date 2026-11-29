@@ -42,3 +42,86 @@ jobs:
             artifacts/reports/services.json
             artifacts/reports/playwright-services.json
             test-results/
+  # S3Storage against a real S3-compatible server (the `s3` section of
+  # scripts/services-check.mjs). SeaweedFS 4.55; the credentials belong to this
+  # job's disposable container only.
+  s3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      seaweedfs:
+        image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+        command: server -s3 -s3.port=8333 -ip.bind=0.0.0.0
+        env:
+          AWS_ACCESS_KEY_ID: nestvexa
+          AWS_SECRET_ACCESS_KEY: nestvexa-secret
+        ports:
+          - 9000:8333
+        # The S3 endpoint answers before storage is ready, so also wait for the
+        # volume server (8080), which is healthy once the master knows it.
+        options: >-
+          --health-cmd "curl -fsS http://127.0.0.1:8333/healthz && curl -fsS http://127.0.0.1:8080/healthz"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-start-period 30s
+          --health-retries 24
+    env:
+      NESTVEXA_S3_ENDPOINT: http://127.0.0.1:9000
+      NESTVEXA_S3_BUCKET: nestvexa-check
+      NESTVEXA_S3_ACCESS_KEY: nestvexa
+      NESTVEXA_S3_SECRET_KEY: nestvexa-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@nestvexa/uploads..." --filter "@nestvexa/realtime-redis..." build
+      - run: pnpm test:services
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: services-s3-evidence
+          path: artifacts/reports/services.json
+  # ClamdScanner against a real clamd (the `clamd` section of
+  # scripts/services-check.mjs). ClamAV 1.5.5.
+  clamav:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      clamav:
+        image: clamav/clamav:1.5.5@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+        ports:
+          - 3310:3310
+        # clamd listens only after it has updated and loaded its signatures,
+        # which takes minutes. clamdcheck.sh (in the image) sends it a PING.
+        options: >-
+          --health-cmd clamdcheck.sh
+          --health-interval 10s
+          --health-timeout 10s
+          --health-start-period 360s
+          --health-retries 30
+    env:
+      NESTVEXA_CLAMD_HOST: 127.0.0.1
+      NESTVEXA_CLAMD_PORT: '3310'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@nestvexa/uploads..." --filter "@nestvexa/realtime-redis..." build
+      - run: pnpm test:services
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: services-clamav-evidence
+          path: artifacts/reports/services.json
