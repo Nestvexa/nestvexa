@@ -90,7 +90,7 @@ been checked by an independent reviewer.
 No longer blockers: real Redis 7, SeaweedFS (S3 API) and ClamAV runs, including
 a two-replica browser run, passed in `pnpm test:services`
 ([services evidence](../implementation/services-evidence-2026-11-05.json)) and
-`.github/workflows/services.yml` runs the suite on every push and pull request.
+`.github/workflows/services.yml` runs the suite on every push to `main` and every pull request.
 Real AWS S3 has not been exercised.
 
 These are unmet gates, not demonstrated exploits. A concrete exploit, if found,
