@@ -145,3 +145,12 @@ Of the items the status line lists as open:
   realtime channel instead.
 - **Shared (Redis) stores:** not implemented for actions. The idempotency
   store, rate limiter and serial locks are still process-local.
+
+## Status update (2026-11-29)
+
+This corrects the last item above. A shared idempotency store now ships:
+`RedisActionIdempotencyStore` from `@nestvexa/realtime-redis/actions`.
+`tests/actions-idempotency-processes.test.ts` checks replay, conflicts and
+recovery after a crash across separate processes. The default store is still
+in memory. The rate limiter and serial locks are still process-local, and
+streaming results are still not implemented.
