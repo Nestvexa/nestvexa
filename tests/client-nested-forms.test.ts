@@ -58,6 +58,17 @@ const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
   `<h1>Join</h1><button id="hello" type="button" nv:click="hello">Hello</button>${root(childId, 'signup-form', { name: '', email: '' }, form(initial), ' data-nv-key="nv-child:form:main"')}`,
   ` data-nv-listeners="${escape(JSON.stringify({ 'signup.checked': ['checked'] }))}"`,
 )}</main></body></html>`;
+/**
+ * A form without an id has no morph key, so the whitespace after an error
+ * summary inserted before it takes its position and the morph re-creates it. `/ambiguous` re-creates two such forms with
+ * the same binding.
+ */
+function keyless(html: string, variant: string): string {
+  const unkeyed = html.replace('id="signup" ', '');
+  return variant === '/ambiguous'
+    ? `${unkeyed}<form nv:submit="save"><input aria-label="Other"${html.includes('aria-invalid') ? ' id="other" aria-invalid="true"' : ''}></form>`
+    : unkeyed;
+}
 const boot = `import { createLiveClient } from '/index.js';
 window.nvErrors = [];
 window.nvClient = createLiveClient({ onError(error) { window.nvErrors.push(error.code ?? error.name); } });
@@ -81,6 +92,16 @@ beforeAll(async () => {
       response
         .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
         .end(page);
+      return;
+    }
+    if (
+      request.method === 'GET' &&
+      (path === '/keyless' || path === '/ambiguous')
+    ) {
+      const initialForm = form(initial);
+      response
+        .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        .end(page.replace(initialForm, () => keyless(initialForm, path)));
       return;
     }
     if (path === '/boot.js' || path === '/index.js') {
@@ -172,6 +193,7 @@ beforeAll(async () => {
       return;
     }
     if (request.method === 'POST' && path === '/live/signup-form/save') {
+      const variant = new URL(request.headers.referer ?? base).pathname;
       void body(request).then((text) => {
         const envelope = JSON.parse(text) as {
           requestId: string;
@@ -193,7 +215,10 @@ beforeAll(async () => {
             },
             snapshot: token,
             state,
-            html: form({ ...state, errors: !state.email.includes('@') }),
+            html:
+              variant === '/'
+                ? form({ ...state, errors: !state.email.includes('@') })
+                : `<p id="summary">1 problem</p> ${keyless(form({ ...state, errors: true }), variant)}`,
             ...(state.name === 'Grace'
               ? { events: [{ name: 'signup.checked', payload: null }] }
               : {}),
@@ -217,9 +242,9 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server?.close(() => resolve()));
 });
 
-async function open(): Promise<Page> {
+async function open(path = '/'): Promise<Page> {
   const target = await browser.newPage();
-  await target.goto(`${base}/`);
+  await target.goto(base + path);
   await target.waitForFunction(() =>
     document
       .querySelector('[data-nv-name="signup-form"]')
@@ -246,6 +271,32 @@ describe('nested child forms', () => {
     await target.fill('#name', 'Ada');
     await target.press('#name', 'Enter');
     await expect.poll(() => active(target)).toBe('email');
+    await target.close();
+  });
+
+  it('follows the submitted form when the response re-creates it', async () => {
+    const target = await open('/keyless');
+    const original = await target.locator('form').elementHandle();
+    await target.fill('#name', 'Ada');
+    await target.click('#submit');
+    await target.waitForSelector('#summary');
+    expect(await original?.evaluate((node) => node.isConnected)).toBe(false);
+    await expect.poll(() => active(target)).toBe('email');
+    expect(await target.evaluate(() => window.nvErrors)).toEqual([]);
+    await target.close();
+  });
+
+  it('does not guess between re-created forms with the same binding', async () => {
+    const target = await open('/ambiguous');
+    await target.fill('#name', 'Ada');
+    await target.click('#submit');
+    await target.waitForSelector('#summary');
+    await expect
+      .poll(() =>
+        target.getAttribute('[data-nv-name="signup-form"]', 'aria-busy'),
+      )
+      .toBe('false');
+    expect(['email', 'other']).not.toContain(await active(target));
     await target.close();
   });
 
