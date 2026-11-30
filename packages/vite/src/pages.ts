@@ -123,7 +123,12 @@ export function createPageRegistry<TModule>(
     has: (name: string) => isPageName(name) && entries.has(name),
     async load(name: string): Promise<TModule> {
       const entry = isPageName(name) ? entries.get(name) : undefined;
-      if (entry === undefined) throw new PageNotFoundError(String(name));
+      // `name` comes from the page object: converting a malformed value to a
+      // string could throw (an object whose `toString` is not a function).
+      if (entry === undefined)
+        throw new PageNotFoundError(
+          typeof name === 'string' ? name : `(${typeof name})`,
+        );
       return typeof entry === 'function'
         ? await (entry as () => Promise<TModule>)()
         : entry;
