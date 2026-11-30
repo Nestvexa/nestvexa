@@ -9,13 +9,13 @@ for those outcomes (ledger rows QA-081 and QA-052).
 
 ## Policy
 
-| Where                                                                    | Command                                                     | Effect of a flaky test                                                                   |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Pull requests and pushes ([ci.yml](../../.github/workflows/ci.yml))      | `node scripts/flaky-check.mjs --mode=report`                | Warning annotation on the spec line and a table in the job summary. The job stays green. |
-| Nightly ([nightly.yml](../../.github/workflows/nightly.yml), per engine) | `node scripts/flaky-check.mjs --mode=block`                 | The nightly job fails, so the flake is visible every morning until someone fixes it.     |
-| Release matrix ([release.yml](../../.github/workflows/release.yml))      | `node scripts/flaky-check.mjs --mode=block`                 | The matrix leg fails and no matrix entry is recorded for it.                             |
-| Release candidate (`pnpm release:check`)                                 | built into [release-check](../../scripts/release-check.mjs) | `stats.flaky` must be 0 and every flaky test is named as a blocker.                      |
-| Locally                                                                  | `pnpm flaky:check`                                          | Same as block mode, over your last `artifacts/reports/playwright.json`.                  |
+| Where                                                                         | Command                                                     | Effect of a flaky test                                                                   |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Pull requests and pushes to `main` ([ci.yml](../../.github/workflows/ci.yml)) | `node scripts/flaky-check.mjs --mode=report`                | Warning annotation on the spec line and a table in the job summary. The job stays green. |
+| Nightly ([nightly.yml](../../.github/workflows/nightly.yml), per engine)      | `node scripts/flaky-check.mjs --mode=block`                 | The nightly job fails, so the flake is visible every morning until someone fixes it.     |
+| Release matrix ([release.yml](../../.github/workflows/release.yml))           | `node scripts/flaky-check.mjs --mode=block`                 | The matrix leg fails and no matrix entry is recorded for it.                             |
+| Release candidate (`pnpm release:check`)                                      | built into [release-check](../../scripts/release-check.mjs) | `stats.flaky` must be 0 and every flaky test is named as a blocker.                      |
+| Locally                                                                       | `pnpm flaky:check`                                          | Same as block mode, over your last `artifacts/reports/playwright.json`.                  |
 
 Flakes are allowed on pull requests because a contributor should not be blocked by
 a timing problem in code they did not touch. They are never allowed into a release:

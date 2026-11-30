@@ -1,8 +1,10 @@
 # Test matrix
 
-Every gate is a root `package.json` script. Four workflows run them:
+Every gate is a root `package.json` script. These workflows run them. A push to
+a branch other than `main`, or of a tag, starts no workflow: open a pull request,
+or run CI on the branch with `workflow_dispatch`.
 
-- [ci.yml](../../.github/workflows/ci.yml) (every push and pull request): the
+- [ci.yml](../../.github/workflows/ci.yml) (pushes to `main`, pull requests and on demand): the
   `foundation` job on **ubuntu-latest and windows-latest × Node 22 and 24** with
   `fail-fast: false`, then uploads `artifacts/` as evidence; a `nest-matrix` job
   that runs the kernel test groups against the oldest and the newest supported
@@ -11,8 +13,8 @@ Every gate is a root `package.json` script. Four workflows run them:
   the documented showcase image (see [Docker](../deployment/docker.md#ci)); a
   `ledger` job (the ledger checker's self-test, then the check); and, on pull
   requests only, a `pr-policy` job (title and changeset rules).
-- [services.yml](../../.github/workflows/services.yml) (every push and pull
-  request): `pnpm test:services` against a Redis 7 service container.
+- [services.yml](../../.github/workflows/services.yml) (pushes to `main`, pull
+  requests and on demand): `pnpm test:services` against a Redis 7 service container.
 - [nightly.yml](../../.github/workflows/nightly.yml) (daily and on demand): the e2e
   suite per browser, `pnpm test:property` at 10x runs with browser fuzzing in all
   three engines, `pnpm test:security`, `pnpm test:mutation`, a 10-minute
@@ -35,7 +37,7 @@ Every gate is a root `package.json` script. Four workflows run them:
 | `pnpm test:coverage`            | All Vitest files against `packages/*/src` with the project-wide V8 gate ([coverage policy](../testing/coverage.md))                                                                                                                                             | ubuntu, Node 24                              |
 | `pnpm api:check`                | Built typings match the committed public API reports ([API reports](api-reports.md))                                                                                                                                                                            | yes                                          |
 | `pnpm flaky:check`              | No Playwright test passed only on a retry ([flaky tests](../testing/flaky-tests.md)); CI runs it in report mode                                                                                                                                                 | report only                                  |
-| `pnpm size:check`               | Production client bundle within the 48 KiB gzip budget ([ADR 0020](../adr/0020-client-budget-revision.md))                                                                                                                                                      | yes                                          |
+| `pnpm size:check`               | The gzip limits in `scripts/size.mjs`: 44 KiB for the Live entry, a limit for each on-demand chunk, 60 KiB in total, and the island budgets ([ADR 0036](../adr/0036-client-feature-chunks.md))                                                                  | yes                                          |
 | `pnpm test:e2e`                 | Playwright against the example servers in Chromium, Firefox and WebKit, including axe accessibility checks                                                                                                                                                      | yes; nightly per browser                     |
 | `pnpm test:accessibility`       | Playwright tests tagged `accessibility`                                                                                                                                                                                                                         | via `test:e2e`                               |
 | `pnpm test:pack`                | Packs every publishable package, inspects contents, installs the tarballs into external npm/pnpm consumers and boots them                                                                                                                                       | yes                                          |

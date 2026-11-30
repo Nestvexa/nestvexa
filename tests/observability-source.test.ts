@@ -209,6 +209,25 @@ describe('describeError', () => {
     expect(report.frames.slice(2).every((frame) => 'text' in frame)).toBe(true);
   });
 
+  it('keeps a frame on another drive as text instead of linking its absolute path', () => {
+    // relative() across Windows drives returns the target unchanged, so a
+    // frame such as D:\other\place.js must not count as inside the project.
+    // On POSIX the drive-letter path is not absolute and stays text too.
+    const drive = /^[A-Za-z]:/.exec(root)?.[0].toUpperCase();
+    const other = drive === 'Z:' ? 'Y:' : 'Z:';
+    const error = new Error('boom');
+    error.stack = [
+      'Error: boom',
+      `    at elsewhere (${other}\\other\\place.js:1:1)`,
+      `    at rooted (${other}/other/place.js:2:1)`,
+    ].join('\n');
+    const report = describeError(error, { projectRoot: root });
+    expect(report.frames).toEqual([
+      { text: `at elsewhere (${other}\\other\\place.js:1:1)` },
+      { text: `at rooted (${other}/other/place.js:2:1)` },
+    ]);
+  });
+
   it('describes non-errors by their string form', () => {
     expect(describeError('plain text')).toMatchObject({
       name: 'Error',
