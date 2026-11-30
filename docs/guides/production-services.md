@@ -58,14 +58,17 @@ service container:
 | `clamav` | `clamav/clamav:1.5.5`, pinned by digest      | `clamdcheck.sh` gets a `PONG`; failures in the first 6 minutes do not count, because clamd updates and loads its signatures first |
 
 The `s3` and `clamav` jobs build only the packages that
-`scripts/services-check.mjs` imports, and each uploads its own
-`services.json`. The script imports the Redis packages when it starts, so
-those jobs build `@nestvexa/realtime-redis` as well. Each job sets
-`NESTVEXA_SERVICES_REQUIRED` (`s3` or `clamd`), so it fails if that section
-did not run, even when another section passed. They were added without a local
-run: until one of their CI
-runs is green, the latest evidence for these two services is the 2026-11-02 run
-above. To update an image, change its version and digest together.
+`scripts/services-check.mjs` imports. It imports every section's packages when
+it starts, so both jobs also build `@nestvexa/realtime-redis`. Each of the two
+uploads its own `services.json` and lists its section in
+`NESTVEXA_SERVICES_REQUIRED` (a comma list), so it fails if that section didn't
+run, even when another one passed. The `s3` job starts SeaweedFS with the
+service container `command` key, which
+[GitHub added in April 2026](https://github.blog/changelog/2026-04-02-github-actions-early-april-2026-updates/).
+
+These two jobs were added without a local run. Until one of their CI runs is
+green, the latest evidence for these services is the 2026-11-02 run above. To
+update an image, change its version and digest together.
 
 ## Multi-replica acceptance test
 
