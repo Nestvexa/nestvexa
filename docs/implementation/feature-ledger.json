@@ -14359,12 +14359,9 @@
       "priority": "P1",
       "package": "optional extensions",
       "implementationFiles": [
-        "packages/flags/src/core.ts",
-        "packages/flags/src/nest.ts",
-        "packages/flags/src/live.ts"
+        "packages/flags/src/nest.ts"
       ],
       "testFiles": [
-        "tests/flags-core.test.ts",
         "tests/flags-nest.test.ts",
         "tests/browser/admin-i18n.spec.ts"
       ],
@@ -14372,19 +14369,14 @@
         "packages/flags/README.md"
       ],
       "examples": [
-        "examples/admin-i18n/README.md"
+        "examples/admin-i18n/src/main.ts"
       ],
-      "securityNotes": "Extensions are optional, fail closed (flags, AI tool approval) and escape user content (i18n interpolation, UI toasts).",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check",
-          "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
-        }
-      ],
-      "outstandingIssues": []
+      "securityNotes": "On HTTP routes, the server evaluates flags and ignores flag values from the query string.",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "At 1bf56b7, FlagGuard can't be relied on outside HTTP. It passes whatever switchToHttp().getRequest() returns to the host's context resolver. In a microservice handler, that is the message payload, so a sender can supply the identity used to decide the flag. The README tells hosts to use a trusted context but doesn't say the guard is HTTP-only. The fix and real TCP and WebSocket tests are on branch r13-flagguard, not on 1bf56b7."
+      ]
     },
     {
       "sourceKey": "76efbf42202de4b69a6fe27beecc87c98a477cbf15f35268dab4155a1d9f13b4",
@@ -14781,34 +14773,11 @@
         "examples/realtime-dashboard/src/main.ts"
       ],
       "securityNotes": "Slow requests get 408 before any handler runs. Slow subscribers are disconnected. Tokens, channel access and WebSocket origins are checked, and access can be revoked.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "docs/adr/0009-realtime-backpressure.md is wrong about backpressure. It says 64 queued events per connection, a 256 KiB transport buffer, and that slow consumers are disconnected, and later calls those limits the defaults. The code and docs/guides/realtime.md use 1024 events, 4 MiB and a 10-second drain timeout. 256 KiB now only pauses writes. Add a dated update to the ADR with the current limits and behaviour."
+      ]
     },
     {
       "sourceKey": "2fb9b436bdabaff6eec98d94b645e7f4842ec0d44b10aac6402a883e34203496",
