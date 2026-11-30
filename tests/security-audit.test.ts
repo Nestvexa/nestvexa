@@ -19,7 +19,7 @@ import type { INestApplication } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import fc from 'fast-check';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -1092,6 +1092,10 @@ describe.each(['express', 'fastify'] as const)(
         'stolen-xsrf-token-0123456789',
         'evil.example',
         'forged.purpose',
+        // Cookie names, upload contents and response bodies.
+        'theme=',
+        'audit-png',
+        'alert(1)',
         'FORGED',
         ...users.keys(),
         ...users.values(),
@@ -1135,7 +1139,7 @@ describe.each(['express', 'fastify'] as const)(
         'identity-mismatch IDENTITY_REQUIRED receive',
         'authorization UPLOAD_FORBIDDEN receive',
         'upload DANGEROUS_EXTENSION receive',
-        'upload CONTENT_MISMATCH receive',
+        'upload DANGEROUS_CONTENT receive',
         'input UNKNOWN_PURPOSE receive',
         'rate-limit QUOTA_EXCEEDED receive',
         'identity-mismatch UPLOAD_NOT_FOUND discard',
@@ -1169,11 +1173,27 @@ describe.each(['express', 'fastify'] as const)(
         expect(status(foreign)).toBe(status(missing));
       }
 
-      const serialized = JSON.stringify(events);
+      // Percent-encoding must not hide a value, so search the decoded text too.
+      const published = [
+        JSON.stringify(events),
+        ...events.map(({ target }) => decodeURIComponent(target ?? '')),
+      ].join('\n');
+      expect(secrets.size).toBeGreaterThan(30);
       for (const value of secrets) {
         expect(value.length).toBeGreaterThan(5);
-        expect(serialized).not.toContain(value);
+        expect(published).not.toContain(value);
       }
+      // Nor an unkeyed hash, which would reveal a guessable identity.
+      for (const value of [
+        tenant,
+        ...users.keys(),
+        ...users.values(),
+        ...[...users.keys()].map(binding),
+      ])
+        for (const encoding of ['hex', 'base64url'] as const)
+          expect(published).not.toContain(
+            createHash('sha256').update(value).digest(encoding).slice(0, 16),
+          );
       for (const event of events) assertWellFormed(event);
       // Alice has one Live pseudonym (a session binding, never her user ID).
       const pseudonyms = new Set(
