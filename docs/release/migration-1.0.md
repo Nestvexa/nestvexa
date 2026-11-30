@@ -26,9 +26,14 @@ pnpm exec nestvexa check                       # doctor + strict TypeScript comp
 For each item: **what changed**, **why**, **before/after code**, **how to
 detect** (compile error, startup error code, runtime 4xx), **test**.
 
-| Area      | Change | Action required | Reference |
-| --------- | ------ | --------------- | --------- |
-| _package_ |        |                 |           |
+Drafted on 2026-11-30 from a search of the pending changesets for the word
+"breaking". It found two entries. This is not the full list: changesets that
+don't use the word, and the new defaults below, still need to be checked.
+
+| Area                           | Change                                                                                                                                                                                                                                  | Action required                                                                                                                                                                                                | Reference                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `@nestvexa/realtime`           | `JobRunner` now runs on a `JobQueue` (in memory by default). Handlers are registered by name with `register(name, handler)` and get JSON `input`. `enqueue(identity, name, options)`, `get`, `cancel` and `authorize` are asynchronous. | Register each handler by name in every worker, pass the data as `input`, and `await` these methods. Handlers must be safe to run more than once. For more than one process, use `RedisJobQueue`.               | changeset `realtime-presence-limits-jobs`; `tests/realtime-job-queue.test.ts`                         |
+| `@nestvexa/cli` generated code | Newly generated resources with `make:resource --crud` return `{ items, total, page, size }` from `GET /<resource>`, and their service methods are asynchronous.                                                                         | This affects newly generated or regenerated resources. If you regenerate one, update its clients to read `items` and the page fields, and `await` the service methods. Existing generated files stay the same. | changeset `cli-routes-crud-format-plugins`; `tests/cli-resource.test.ts` (checks the response fields) |
 
 ## Security-relevant behavior changes since 0.1.0-alpha
 
