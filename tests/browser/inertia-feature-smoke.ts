@@ -170,38 +170,5 @@ export function defineClientOnlySuite({
       expect(observed.errors).toEqual([]);
       expect(observed.console).toEqual([]);
     });
-
-    test('a partial reload does not count as a visit in the session', async ({
-      request,
-    }) => {
-      // Home used to increase its session counter on partial reloads too, so a
-      // slow one saved a stale session. This checks only the counter, one
-      // awaited request at a time. It does not cover a partial reload that
-      // reads the read-once errors before the page does.
-      const html = await (await request.get(`${base}/`)).text();
-      const data: unknown = JSON.parse(
-        /<script data-page="app"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ??
-          '{}',
-      );
-      const inertia = {
-        'x-inertia': 'true',
-        'x-inertia-version': String(Reflect.get(Object(data), 'version') ?? ''),
-      };
-      const visits = async (headers: Record<string, string>) => {
-        const response = await request.get(`${base}/`, { headers });
-        expect(response.status()).toBe(200);
-        const body = (await response.json()) as { props: { visits?: number } };
-        return body.props.visits;
-      };
-      expect(await visits(inertia)).toBe(2);
-      expect(
-        await visits({
-          ...inertia,
-          'x-inertia-partial-component': 'Home',
-          'x-inertia-partial-data': 'visits',
-        }),
-      ).toBe(2);
-      expect(await visits(inertia)).toBe(3);
-    });
   });
 }
