@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "cli": "0.1.0-alpha.0",
+  "files": {
+    "src/nestvexa/extensions.ts": {
+      "sha256": "830b0bc3d11911a2e6cef17094c7b792f94d156b775d6672ee52c0b65bd8b409",
+      "feature": "plugin:@nestvexa/example-release-info",
+      "template": "plugins.extensions",
+      "templateVersion": 1
+    }
+  },
+  "migrations": []
+}

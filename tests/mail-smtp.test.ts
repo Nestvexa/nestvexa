@@ -1,10 +1,13 @@
 /**
- * EXT-029: `nodemailerTransport` against a real SMTP conversation. A real
+ * EXT-029: `nodemailerTransport`, and `nestMailerTransport` with the real
+ * `@nestjs-modules/mailer` service, against a real SMTP conversation. A real
  * nodemailer SMTP transporter delivers to an in-process `smtp-server` on
  * loopback; delivery, recipient rejection, an unreachable server, a server
  * that never greets (timeout) and header injection are covered end to end.
  */
 import 'reflect-metadata';
+import { MailerModule, MailerService } from '@nestjs-modules/mailer';
+import { NestFactory } from '@nestjs/core';
 import { createServer } from 'node:net';
 import type { Server, Socket } from 'node:net';
 import nodemailer from 'nodemailer';
@@ -13,6 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   MailError,
   Mailer,
+  nestMailerTransport,
   nodemailerTransport,
 } from '../packages/mail/dist/index.js';
 import type { MailDeliveryEvent } from '../packages/mail/dist/index.js';
@@ -282,5 +286,62 @@ describe('nodemailerTransport over real SMTP (EXT-029)', () => {
     await mailer.send({ to: 'ada@example.test', subject: 'Hi', text: 'x' });
     expect(received).toHaveLength(1);
     expect(received[0]?.raw).not.toContain('victim');
+  });
+});
+
+describe('nestMailerTransport with the real MailerService (EXT-029)', () => {
+  it('delivers through the module the application configured', async () => {
+    const app = await NestFactory.createApplicationContext(
+      MailerModule.forRoot({
+        transport: {
+          host: '127.0.0.1',
+          port: smtpPort,
+          secure: false,
+          ignoreTLS: true,
+        },
+      }),
+      { logger: false },
+    );
+    try {
+      const mailer = new Mailer({
+        transport: nestMailerTransport(
+          app.get(MailerService, { strict: false }),
+        ),
+        from: { address: 'noreply@example.test', name: 'Billing' },
+      });
+      const delivery = await mailer.send({
+        to: 'ada@example.test',
+        bcc: 'audit@example.test',
+        subject: 'Receipt 43',
+        html: '<p>Paid <b>43</b> EUR</p>',
+      });
+      expect(delivery.transport).toBe('@nestjs-modules/mailer');
+      expect(received).toHaveLength(1);
+      const message = received[0];
+      if (!message) throw new Error('No message received');
+      expect([...message.to].sort()).toEqual([
+        'ada@example.test',
+        'audit@example.test',
+      ]);
+      expect(header(message.raw, 'Subject')).toBe('Receipt 43');
+      expect(header(message.raw, 'Bcc')).toBeUndefined();
+      expect(message.raw).not.toContain('audit@example.test');
+      expect(header(message.raw, 'Message-ID')).toBe(delivery.id);
+      expect(message.raw).toContain('<p>Paid <b>43</b> EUR</p>');
+
+      // Failures still map to the transport error, without the recipient.
+      const failure = await mailer
+        .send({ to: 'ghost@rejected.test', subject: 'Hi', text: 'Hello' })
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      expect(failure).toBeInstanceOf(MailError);
+      expect(failure).toMatchObject({ code: 'TRANSPORT_FAILED' });
+      expect(String((failure as Error).message)).not.toContain('ghost');
+      expect(received).toHaveLength(1);
+    } finally {
+      await app.close();
+    }
   });
 });
