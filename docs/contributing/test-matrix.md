@@ -1,16 +1,18 @@
 # Test matrix
 
-Every gate is a root `package.json` script. Four workflows run them:
+Every gate is a root `package.json` script. These workflows run them. A push to
+a branch other than `main`, or of a tag, starts no workflow: open a pull request,
+or run CI on the branch with `workflow_dispatch`.
 
-- [ci.yml](../../.github/workflows/ci.yml) (every push and pull request): the
+- [ci.yml](../../.github/workflows/ci.yml) (pushes to `main`, pull requests and on demand): the
   `foundation` job on **ubuntu-latest and windows-latest × Node 22 and 24** with
   `fail-fast: false`, then uploads `artifacts/` as evidence; a `nest-matrix` job
   that runs the kernel test groups against the oldest and the newest supported
   NestJS 12.x release ([compatibility](../reference/compatibility.md#nestjs-matrix-job));
   a `supply-chain` job (secret scan, licence audit); and a `docker` job that builds
   the documented showcase image (see [Docker](../deployment/docker.md#ci)).
-- [services.yml](../../.github/workflows/services.yml) (every push and pull
-  request): `pnpm test:services` against a Redis 7 service container.
+- [services.yml](../../.github/workflows/services.yml) (pushes to `main`, pull
+  requests and on demand): `pnpm test:services` against a Redis 7 service container.
 - [nightly.yml](../../.github/workflows/nightly.yml) (daily and on demand): the e2e
   suite per browser, `pnpm test:property` at 10x runs with browser fuzzing in all
   three engines, `pnpm test:security`, `pnpm test:mutation`, a 10-minute

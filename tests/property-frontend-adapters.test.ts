@@ -246,7 +246,9 @@ describe('page registry and framework resolvers', () => {
         }
         expect(polluted()).toBe(false);
       }),
-      nameRuns,
+      // Counterexample from CI (seed 681336416): converting this value to a
+      // string throws a TypeError, which hid the PageNotFoundError.
+      { ...nameRuns, examples: [[{ toString: 0 }]] },
     );
   });
 

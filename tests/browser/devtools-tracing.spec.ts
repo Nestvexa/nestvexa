@@ -22,13 +22,25 @@ interface Snapshot {
       readonly responseBytes: number;
     }[];
     readonly morphs: readonly { readonly component: string; morphs: number }[];
-    readonly timings: readonly { readonly traceId?: string }[];
+    readonly timings: readonly {
+      readonly phase: string;
+      readonly outcome: string;
+      readonly component?: string;
+      readonly requestBytes?: number;
+      readonly responseBytes?: number;
+      readonly traceId?: string;
+    }[];
   };
   readonly cache: {
     readonly summary: readonly {
       readonly namespace: string;
       readonly hits: number;
       readonly misses: number;
+    }[];
+    readonly events: readonly {
+      readonly type: string;
+      readonly namespace?: string;
+      readonly requestId?: string;
     }[];
   };
 }
@@ -43,10 +55,15 @@ test('the server joins the browser trace and the panel shows browser timing, net
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  // Every browser project shares this server, possibly at the same time, so
+  // its totals belong to all of them. This test follows its own two requests
+  // by trace id (browser timings, spans) and request id (cache events).
   const sent: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/_nestvexa/live/meter/bump'))
-      sent.push(request.headers()['traceparent'] ?? '');
+  const requestIds: string[] = [];
+  page.on('response', (response) => {
+    if (!response.url().includes('/_nestvexa/live/meter/bump')) return;
+    sent.push(response.request().headers()['traceparent'] ?? '');
+    requestIds.push(response.headers()['x-request-id'] ?? '');
   });
   await page.goto(base);
   const csrf = await page
@@ -60,47 +77,84 @@ test('the server joins the browser trace and the panel shows browser timing, net
 
   expect(sent).toHaveLength(2);
   for (const header of sent) expect(header).toMatch(traceparentPattern);
+  const traces = sent.map(
+    (header) => traceparentPattern.exec(header)?.[1] ?? '',
+  );
   const [traceId, spanId] = (
     traceparentPattern.exec(sent[1] ?? '') ?? []
   ).slice(1);
+  expect(new Set(traces).size).toBe(2);
+  expect(new Set(requestIds).size).toBe(2);
+  expect(requestIds).not.toContain('');
 
   // The reporter flushes browser timings about a second after a request.
   let data: Snapshot | undefined;
+  const own = (trace: string | undefined, phase: string) =>
+    (data?.browser.timings ?? []).filter(
+      (timing) => timing.traceId === trace && timing.phase === phase,
+    );
   await expect
     .poll(
       async () => {
         data = (await (
           await page.request.get(`${base}/_nestvexa/devtools/data.json`)
         ).json()) as Snapshot;
-        return data.browser.network[0]?.requests ?? 0;
+        return traces.map((trace) => [
+          own(trace, 'request').length,
+          own(trace, 'morph').length,
+        ]);
       },
       { timeout: 10_000 },
     )
-    .toBe(2);
-  const network = data?.browser.network[0];
-  expect(network?.component).toBe('meter');
-  expect(network?.requestBytes).toBeGreaterThan(100);
-  expect(network?.responseBytes).toBeGreaterThan(100);
-  expect(data?.browser.morphs[0]).toMatchObject({
-    component: 'meter',
-    morphs: 2,
-  });
-  expect(data?.browser.timings.map((timing) => timing.traceId)).toContain(
-    traceId,
+    .toEqual([
+      [1, 1],
+      [1, 1],
+    ]);
+  for (const trace of traces) {
+    const [request] = own(trace, 'request');
+    expect(request).toMatchObject({ component: 'meter', outcome: 'succeeded' });
+    expect(request?.requestBytes).toBeGreaterThan(100);
+    expect(request?.responseBytes).toBeGreaterThan(100);
+    expect(own(trace, 'morph')[0]).toMatchObject({
+      component: 'meter',
+      outcome: 'succeeded',
+    });
+  }
+  // The summaries aggregate at least this test's two requests and morphs.
+  const network = data?.browser.network.find(
+    (entry) => entry.component === 'meter',
   );
+  expect(network?.requests).toBeGreaterThanOrEqual(2);
+  expect(network?.requestBytes).toBeGreaterThan(200);
+  expect(network?.responseBytes).toBeGreaterThan(200);
+  expect(
+    data?.browser.morphs.find((entry) => entry.component === 'meter')?.morphs,
+  ).toBeGreaterThanOrEqual(2);
   // The Live action span (devtools recorder) carries the browser's trace id.
   expect(
     data?.actions
       .filter((record) => record.name === 'nestvexa.live.action')
       .map((record) => record.traceId),
   ).toContain(traceId);
-  expect(data?.cache.summary).toContainEqual(
-    expect.objectContaining({
-      namespace: 'data:meter-plan',
-      hits: 1,
-      misses: 1,
-    }),
+  // Each request looked the plan up once. The first lookup hits when another
+  // browser cached the plan earlier; the second always hits.
+  const lookups = requestIds.map((id) =>
+    (data?.cache.events ?? [])
+      .filter(
+        (event) =>
+          event.requestId === id &&
+          event.namespace === 'data:meter-plan' &&
+          ['hit', 'miss', 'coalesced'].includes(event.type),
+      )
+      .map((event) => event.type),
   );
+  expect(lookups[0]).toHaveLength(1);
+  expect(lookups[1]).toEqual(['hit']);
+  const summary = data?.cache.summary.find(
+    (entry) => entry.namespace === 'data:meter-plan',
+  );
+  expect(summary?.hits).toBeGreaterThanOrEqual(1);
+  expect(summary?.misses).toBeGreaterThanOrEqual(1);
 
   // The OpenTelemetry SDK span is a child of the browser's span.
   const spans = (await (
