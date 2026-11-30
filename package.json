@@ -75,7 +75,7 @@
     "eslint": "10.13.0",
     "express-session": "1.19.0",
     "fast-check": "4.10.2",
-    "fastify": "5.12.7",
+    "fastify": "5.12.8",
     "jest": "30.5.2",
     "markdownlint-cli2": "0.24.2",
     "marked": "18.1.3",
