@@ -28,6 +28,10 @@ The root [playwright.config.ts](../../playwright.config.ts) starts these servers
 | 3113  | `@nestvexa/example-custom-engine`                 | `/`                           |
 | 13716 | Inertia React SSR server (`start:ssr`, `SSR_URL`) | `/health`                     |
 
+The warning check in `tests/browser/live.spec.ts` also starts its own live-counter
+server on 4250 (Chromium), 4251 (Firefox) or 4252 (WebKit). Set
+`NV_E2E_QUIET_COUNTER_PORT` to move the base port.
+
 A new example takes the next free port from 3114 upwards. Add its `webServer` entry to
 `playwright.config.ts` and a row here in the same pull request.
 

@@ -1,0 +1,41 @@
+# Phase 8 acceptance review
+
+Inertia v3 Nest server adapter. Last checked: 2026-11-29, at commit `11ea7e6` plus the changes
+on `r12-phasesa12`.
+
+This is an **internal acceptance review by the project, not an independent
+one**. It is not a security review or a screen-reader test, and it does not say
+that any package has been published.
+
+## Verdicts
+
+The first column quotes the specification. "Met" means that the cited test
+assertions were read and cover the requirement. It does not mean that those
+tests passed on this commit; the evidence section below covers that. For large
+test files, the review read the relevant tests, not every test in the file.
+
+| Specification text | Verdict | Implementation | Tests | Documentation | Example | What the evidence shows |
+| --- | --- | --- | --- | --- | --- | --- |
+| **PHASE-078** 8.1 Build protocol-compatible `@nestvexa/inertia` adapter against verified v3 spec; initial HTML, XHR page objects, header rules and redirects. | Met | [inertia/src/interceptor.ts](../../packages/inertia/src/interceptor.ts)<br>[inertia/src/document.ts](../../packages/inertia/src/document.ts)<br>[inertia/src/request.ts](../../packages/inertia/src/request.ts)<br>[inertia/src/redirect.ts](../../packages/inertia/src/redirect.ts) | [inertia-golden.test.ts](../../tests/inertia-golden.test.ts)<br>[inertia-http.test.ts](../../tests/inertia-http.test.ts)<br>[browser/inertia.spec.ts](../../tests/browser/inertia.spec.ts) | [guides/inertia.md](../guides/inertia.md)<br>[inertia/README.md](../../packages/inertia/README.md) | [inertia-basic/README.md](../../examples/inertia-basic/README.md) | On both adapters, golden and HTTP tests cover the first page load, later page requests, headers and redirects. The adapter targets the documented 3.10 behaviour. |
+| **PHASE-079** 8.2 Implement shared props/flash/errors, partial/optional/always/deferred/once/merged/deep-merged props, asset versioning, history flags, error bag handling and prop evaluation laziness. | Met | [inertia/src/props.ts](../../packages/inertia/src/props.ts)<br>[inertia/src/resolver.ts](../../packages/inertia/src/resolver.ts)<br>[inertia/src/session.ts](../../packages/inertia/src/session.ts) | [inertia-golden.test.ts](../../tests/inertia-golden.test.ts)<br>[inertia-http.test.ts](../../tests/inertia-http.test.ts)<br>[browser/inertia-react-features.spec.ts](../../tests/browser/inertia-react-features.spec.ts) | [guides/inertia.md](../guides/inertia.md) | [inertia-react/README.md](../../examples/inertia-react/README.md) | Tests cover each type of prop, flash messages, validation errors, error bags, asset versions and history flags. Counters check that unrequested props are not evaluated. |
+| **PHASE-080** 8.3 Implement safe script-embedded JSON encoding, per-request auth checks, error handling, version mismatch and retry/fallback. | Met | [inertia/src/serialize.ts](../../packages/inertia/src/serialize.ts)<br>[inertia/src/ssr.ts](../../packages/inertia/src/ssr.ts)<br>[inertia/src/request.ts](../../packages/inertia/src/request.ts) | [inertia-security.test.ts](../../tests/inertia-security.test.ts)<br>[inertia-reauthorization.test.ts](../../tests/inertia-reauthorization.test.ts)<br>[property-inertia.test.ts](../../tests/property-inertia.test.ts)<br>[inertia-http.test.ts](../../tests/inertia-http.test.ts)<br>[browser/inertia.spec.ts](../../tests/browser/inertia.spec.ts) | [guides/inertia.md](../guides/inertia.md)<br>[inertia/README.md](../../packages/inertia/README.md) | [inertia-basic/README.md](../../examples/inertia-basic/README.md) | Tests cover safe JSON in scripts, checking permissions again for each request, SSR failures and asset version changes. Deferred loads check permissions again. |
+| **PHASE-081** 8.4 Add exhaustive protocol golden fixtures (derive expectations from official docs/upstream tests, not fabricated). | Partly met | [inertia/src/interceptor.ts](../../packages/inertia/src/interceptor.ts)<br>[inertia/src/resolver.ts](../../packages/inertia/src/resolver.ts)<br>[inertia/src/precognition.ts](../../packages/inertia/src/precognition.ts) | [inertia-golden.test.ts](../../tests/inertia-golden.test.ts) | [guides/inertia.md](../guides/inertia.md) | [inertia-basic/README.md](../../examples/inertia-basic/README.md) | All 22 fixtures name their upstream source. The test compares status, headers and bodies on both adapters. **Still open:** The fixtures are not exhaustive. They contain no `flash`, `preserveFragment`, partial `except` or `X-Inertia-Reset`, and have not been compared with a reference server. |
+| **PHASE-082** 8.5 Test with representative official Inertia clients rather than only handcrafted HTTP requests. | Met | [inertia/src/interceptor.ts](../../packages/inertia/src/interceptor.ts)<br>[inertia/src/props.ts](../../packages/inertia/src/props.ts)<br>[inertia/src/session.ts](../../packages/inertia/src/session.ts) | [browser/inertia.spec.ts](../../tests/browser/inertia.spec.ts)<br>[browser/inertia-react-features.spec.ts](../../tests/browser/inertia-react-features.spec.ts)<br>[browser/inertia-vue.spec.ts](../../tests/browser/inertia-vue.spec.ts)<br>[browser/inertia-framework-suite.ts](../../tests/browser/inertia-framework-suite.ts) | [guides/inertia.md](../guides/inertia.md) | [inertia-basic/README.md](../../examples/inertia-basic/README.md)<br>[inertia-react/README.md](../../examples/inertia-react/README.md) | Official clients cover navigation, forms, partial reloads, deferred and one-time props, scroll, history and SSR hydration. They are pinned at 3.10.0. |
+| **PHASE-083** 8.6 Document protocol version and parity matrix, including client-owned features. | Met | [inertia/src/props.ts](../../packages/inertia/src/props.ts)<br>[inertia/src/interceptor.ts](../../packages/inertia/src/interceptor.ts) | [inertia-golden.test.ts](../../tests/inertia-golden.test.ts)<br>[browser/inertia-react-features.spec.ts](../../tests/browser/inertia-react-features.spec.ts) | [guides/inertia.md](../guides/inertia.md)<br>[architecture/upstream-compatibility.md](../architecture/upstream-compatibility.md) | [inertia-react/README.md](../../examples/inertia-react/README.md) | The guide lists the versions used, whether the server or client owns each feature, and the known differences. It covers 3.10.0; the compatibility page lists 3.11.0 as untested. |
+| **PHASE-084** **Exit gate**: protocol conformance suite passes including edge responses, safe initial HTML and official client navigation. No dummy JSON-only adapter. | Partly met | [inertia/src/interceptor.ts](../../packages/inertia/src/interceptor.ts)<br>[inertia/src/document.ts](../../packages/inertia/src/document.ts)<br>[inertia/src/serialize.ts](../../packages/inertia/src/serialize.ts) | [inertia-golden.test.ts](../../tests/inertia-golden.test.ts)<br>[inertia-security.test.ts](../../tests/inertia-security.test.ts)<br>[inertia-http.test.ts](../../tests/inertia-http.test.ts)<br>[browser/inertia.spec.ts](../../tests/browser/inertia.spec.ts) | [guides/inertia.md](../guides/inertia.md) | [inertia-basic/README.md](../../examples/inertia-basic/README.md) | Tests cover responses, safe first-page HTML and official client navigation. This is a working page adapter, not a JSON-only placeholder. **Still open:** The fixtures lack the protocol cases listed under PHASE-081 and have not been compared with a reference server. A green run for the named commit is also needed. |
+
+## Remaining gaps
+
+- The 22 golden fixtures come from the v3 docs and official sources. They are not output captured from a reference server. `r11-deps11` has started work on a Laravel comparison, but has not compared the output yet.
+- No golden fixture contains `flash`, `preserveFragment`, partial `except` or `X-Inertia-Reset`. The parity matrix lists HTTP tests for them.
+- The tests pin the official clients at 3.10.0. Inertia 3.11.0 is untested and is not in the parity matrix.
+- The guide lists known differences from the reference adapter, including relative redirect URLs and when flash data expires.
+
+## Evidence
+
+This phase is judged against the CI and Services runs for one commit, which the
+coordinator names below. That commit must include these changes. Test results
+from older checkpoints do not count. A green run does not close the open items
+above.
+
+Evidence run: pending (set by the coordinator from a green CI run)

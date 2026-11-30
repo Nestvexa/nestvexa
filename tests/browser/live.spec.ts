@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { wcagAxe } from './axe.js';
 import { holdResponse } from './transport.js';
 
@@ -206,4 +208,64 @@ test('safe data bindings update text, attributes, dirty state, visibility and fo
   await expect(page.locator('[data-nv-component]')).toBeFocused();
   await page.getByRole('button', { name: 'Toggle detail' }).click();
   await expect(page.locator('#visibility-area')).toBeVisible();
+});
+
+// Phase 2 exit gate: "real browser interaction and no recompilation/runtime
+// warnings". The shared web server's output belongs to Playwright, so this
+// test starts its own live-counter process (one port per browser project).
+test('browser interaction logs no console warning and the server prints none', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const base = Number(process.env['NV_E2E_QUIET_COUNTER_PORT'] ?? 4250);
+  const offset = { chromium: 0, firefox: 1, webkit: 2 }[testInfo.project.name];
+  const port = base + (offset ?? 3);
+  const url = `http://127.0.0.1:${port}`;
+  const entry = fileURLToPath(
+    new URL('../../examples/live-counter/dist/main.js', import.meta.url),
+  );
+  const child = spawn(process.execPath, ['--trace-warnings', entry], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const closed = new Promise<void>((resolve) => {
+    child.once('close', () => resolve());
+  });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));
+  child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
+  try {
+    const started = `Live counter: ${url}`;
+    // The startup line proves this process, not another one, owns the port.
+    await expect
+      .poll(() => stdout + stderr, { timeout: 120_000 })
+      .toContain(started);
+
+    const messages: string[] = [];
+    page.on('pageerror', (error) => messages.push(error.message));
+    page.on('console', (message) => {
+      if (['warning', 'error', 'assert'].includes(message.type()))
+        messages.push(`${message.type()}: ${message.text()}`);
+    });
+    await page.goto(`${url}/`);
+    await page.getByRole('button', { name: 'Increase', exact: true }).click();
+    await expect(page.locator('#count')).toHaveText('1');
+    await page.getByRole('button', { name: 'Decrease' }).click();
+    await expect(page.locator('#count')).toHaveText('0');
+    const field = page.getByLabel('Display name', { exact: true });
+    await field.fill('Quiet');
+    await field.press('Enter');
+    await expect(page.locator('#saved')).toHaveText('Quiet');
+    await page.getByRole('button', { name: 'Alpine server increment' }).click();
+    await expect(page.locator('#count')).toHaveText('1');
+
+    expect(messages).toEqual([]);
+    // Nest warnings, Node warnings and stray logs would all appear here.
+    expect(stderr).toBe('');
+    expect(stdout.trim()).toBe(started);
+  } finally {
+    child.kill('SIGKILL');
+    await closed;
+  }
 });
