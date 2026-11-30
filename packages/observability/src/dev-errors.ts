@@ -208,6 +208,9 @@ function frames(
       !match?.[2] ||
       !isAbsolute(file) ||
       local.startsWith('..') ||
+      // On Windows a file on another drive has no relative path, and
+      // relative() returns it unchanged as an absolute path.
+      isAbsolute(local) ||
       local.split(/[\\/]/).includes('node_modules')
     ) {
       out.push({ text });

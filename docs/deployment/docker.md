@@ -7,7 +7,7 @@ non-root user.
 > **Known gap:** the Dockerfile on this page is a template for your
 > application and is not built by the repository's suites. The repository's own
 > image, [examples/showcase/Dockerfile](../../examples/showcase/Dockerfile), is
-> built on every push ([CI](#ci)), but neither image is started in CI and the
+> built on every push to `main` and every pull request ([CI](#ci)), but neither image is started in CI and the
 > showcase [Compose stack](../../examples/showcase/docker-compose.yml) is only
 > validated, not booted. See
 > [production services](../guides/production-services.md) for the real Redis,
@@ -153,7 +153,7 @@ process, so upload routes need sticky sessions.
 ## CI
 
 The `docker` job in [ci.yml](../../.github/workflows/ci.yml) runs on every push
-and pull request (Ubuntu, no registry login, nothing pushed):
+to `main` and every pull request (Ubuntu, no registry login, nothing pushed):
 
 1. `docker compose -f examples/showcase/docker-compose.yml config --quiet`:
    the Compose file parses and every variable resolves.
