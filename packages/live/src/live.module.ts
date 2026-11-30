@@ -50,6 +50,7 @@ import type { LiveHostOptions } from './runtime.js';
 import { isLiveStateStore } from './store.js';
 import { isLivePolicyRegistry, validPolicyOwner } from './security-policies.js';
 import { isFeatureRegistry, isKernelIdentitySource } from './kernel.js';
+import { isSecurityAuditHook } from './security-audit.js';
 import { LIVE_CAPABILITIES, LIVE_PROTOCOL } from './protocol.js';
 
 /**
@@ -288,6 +289,13 @@ function validateHost(options: LiveRuntimeFactoryOptions): void {
     throw new Error(
       'Live featureRegistry option requires a registerFeature(feature) method',
     );
+  if (
+    options.securityAudit !== undefined &&
+    !isSecurityAuditHook(options.securityAudit)
+  )
+    throw new Error(
+      'Live securityAudit option requires a report(event) method',
+    );
 }
 
 function factoryOptions(
@@ -315,6 +323,7 @@ function factoryOptions(
     'requestContext',
     'kernelIdentity',
     'featureRegistry',
+    'securityAudit',
   ]);
   for (const key of Reflect.ownKeys(options)) {
     if (typeof key !== 'string' || !allowed.has(key))
@@ -384,6 +393,9 @@ function factoryOptions(
     ...(snapshot.featureRegistry === undefined
       ? {}
       : { featureRegistry: snapshot.featureRegistry }),
+    ...(snapshot.securityAudit === undefined
+      ? {}
+      : { securityAudit: snapshot.securityAudit }),
   });
 }
 

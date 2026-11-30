@@ -257,6 +257,15 @@ with `circuitBreaker: false`, and inspect with `.circuit`. See
 - **Malware**: no engine is bundled. Configure `scanner` (e.g. `ClamdScanner`
   against a clamd you operate) and set `requireScan` where policy demands it.
 
+## Security audit
+
+`securityAudit` (for example `SecurityAuditLog` from `@nestvexa/core`) receives
+refused requests, quotas, tokens and
+files (including infected files), with their closed error code. The default is none. A throwing or rejecting hook never changes a
+response, and responses never say whose reference was presented. A custom hook
+gets the request and the raw identity, so it must hash and filter them itself.
+See the [security audit log](../../docs/guides/observability.md#security-audit-log).
+
 ## Deploy notes
 
 - Point `directory` at a private volume (not under `public/`), with enough space

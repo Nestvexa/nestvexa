@@ -28,12 +28,50 @@ import { traced } from './instrumentation.js';
 import { uploadPolicyEnforcer, uploadSecurityPolicies } from './policies.js';
 import type { UploadPolicyEnforcer } from './policies.js';
 import { kernelIdentityOf, scopeBinding } from './kernel.js';
+import { reportSecurityEvent } from './security-audit.js';
+import type { SecurityAuditHookEvent } from './security-audit.js';
 import type { UploadSpanAttributes } from './instrumentation.js';
 import { sendDownload } from './download.js';
 import type { ScanVerdict } from './scanner.js';
 import type { ByteRange } from './storage.js';
 
 export const UPLOADS_OPTIONS = Symbol('nv:uploads-options');
+
+/** Refusal codes that are security events; other codes are not reported. */
+const auditedCodes: ReadonlyMap<
+  UploadErrorCode,
+  SecurityAuditHookEvent['type']
+> = new Map([
+  ['ORIGIN_REJECTED', 'origin'],
+  ['CSRF_REJECTED', 'csrf'],
+  ['IDENTITY_REQUIRED', 'authentication'],
+  ['UPLOAD_FORBIDDEN', 'authorization'],
+  ['RATE_LIMIT', 'rate-limit'],
+  ['CONCURRENCY_LIMIT', 'rate-limit'],
+  ['QUOTA_EXCEEDED', 'rate-limit'],
+  ['TOO_MANY_FILES', 'rate-limit'],
+  ['INVALID_UPLOAD_TOKEN', 'token'],
+  ['UPLOAD_NOT_FOUND', 'token'],
+  ['UPLOAD_EXPIRED', 'token'],
+  ['UPLOAD_ALREADY_FINALIZED', 'token'],
+  ['PURPOSE_MISMATCH', 'token'],
+  ['INVALID_FILENAME', 'upload'],
+  ['MISSING_EXTENSION', 'upload'],
+  ['DANGEROUS_EXTENSION', 'upload'],
+  ['TYPE_NOT_ALLOWED', 'upload'],
+  ['MIME_MISMATCH', 'upload'],
+  ['CONTENT_MISMATCH', 'upload'],
+  ['DANGEROUS_CONTENT', 'upload'],
+  ['FILE_TOO_LARGE', 'upload'],
+  ['CHUNK_DIGEST', 'upload'],
+  ['DIGEST_MISMATCH', 'upload'],
+  ['UPLOAD_TAMPERED', 'upload'],
+  ['UPLOAD_INFECTED', 'upload'],
+  ['SCAN_FAILED', 'upload'],
+  ['SCANNER_REQUIRED', 'upload'],
+  ['UNKNOWN_PURPOSE', 'input'],
+  ['CONTENT_ENCODING', 'input'],
+]);
 
 /** Public description of a pending (temporary) upload. */
 export interface UploadReceipt {
@@ -353,8 +391,55 @@ export class UploadsService
     );
   }
 
+  // ---------------------------------------------------------------- audit
+  /** Last identity resolved for a request, for the security audit hook only. */
+  readonly #audited = new WeakMap<object, UploadIdentity>();
+  /** Errors caused by another identity; their responses do not say so. */
+  readonly #foreign = new WeakSet<object>();
+  #refuseForeign(status: number, code: UploadErrorCode): never {
+    const error = new UploadError(status, code);
+    this.#foreign.add(error);
+    throw error;
+  }
+  /** Report a refusal to the security audit hook and rethrow it unchanged. */
+  async #report<T>(
+    request: object,
+    operation: string,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const hook = this.options.securityAudit;
+    if (!hook) return work();
+    try {
+      return await work();
+    } catch (error) {
+      const type =
+        error instanceof UploadError ? auditedCodes.get(error.code) : undefined;
+      if (error instanceof UploadError && type !== undefined) {
+        const identity = this.#audited.get(request);
+        reportSecurityEvent(hook, {
+          type: this.#foreign.has(error) ? 'identity-mismatch' : type,
+          source: 'uploads',
+          code: error.code,
+          status: error.getStatus(),
+          target: operation,
+          request,
+          ...(identity === undefined ? {} : { subject: identity.binding }),
+          ...(identity?.tenant === undefined
+            ? {}
+            : { tenant: identity.tenant }),
+        });
+      }
+      throw error;
+    }
+  }
+
   // ---------------------------------------------------------------- policy
   private async identity(request: object): Promise<UploadIdentity> {
+    const identity = await this.resolveIdentity(request);
+    if (this.options.securityAudit) this.#audited.set(request, identity);
+    return identity;
+  }
+  private async resolveIdentity(request: object): Promise<UploadIdentity> {
     if (this.#closed) fail(503, 'UPLOADS_SHUTDOWN');
     let identity: UploadIdentity;
     try {
@@ -391,12 +476,10 @@ export class UploadsService
       kernel = undefined;
     }
     if (this.#closed) fail(503, 'UPLOADS_SHUTDOWN');
+    if (!kernel) return fail(401, 'IDENTITY_REQUIRED');
     // The tenant is the kernel's; a host value may only repeat it.
-    if (
-      !kernel ||
-      (identity.tenant !== undefined && identity.tenant !== kernel.tenant)
-    )
-      return fail(401, 'IDENTITY_REQUIRED');
+    if (identity.tenant !== undefined && identity.tenant !== kernel.tenant)
+      return this.#refuseForeign(401, 'IDENTITY_REQUIRED');
     return Object.freeze({
       binding: scopeBinding(identity.binding, kernel),
       csrfToken: identity.csrfToken,
@@ -576,7 +659,7 @@ export class UploadsService
       !timingSafeEqual(record.binding, digest(identity.binding)) ||
       record.tenant !== identity.tenant
     )
-      fail(404, 'UPLOAD_NOT_FOUND');
+      this.#refuseForeign(404, 'UPLOAD_NOT_FOUND');
     if (record.expiresAt <= Date.now() && !record.busy) {
       this.#records.delete(key);
       void this.dispose(record);
@@ -619,7 +702,8 @@ export class UploadsService
         this.options.instrumentation,
         'nestvexa.upload.receive',
         { 'nestvexa.upload.mode': 'direct' },
-        () => this.#receiveFile(request),
+        () =>
+          this.#report(request, 'receive', () => this.#receiveFile(request)),
         receiptAttributes,
       );
     } catch (error) {
@@ -698,6 +782,14 @@ export class UploadsService
     request: object,
     body: unknown,
   ): Promise<SessionDescription> {
+    return this.#report(request, 'create-session', () =>
+      this.#createSession(request, body),
+    );
+  }
+  async #createSession(
+    request: object,
+    body: unknown,
+  ): Promise<SessionDescription> {
     const identity = await this.admit(request, true);
     this.json(request);
     const input = plainBody(
@@ -771,9 +863,11 @@ export class UploadsService
     request: object,
     session: unknown,
   ): Promise<SessionDescription> {
-    const identity = await this.admit(request, false);
-    const { record } = this.owned('session', identity, session);
-    return this.describe(String(session), record);
+    return this.#report(request, 'session-status', async () => {
+      const identity = await this.admit(request, false);
+      const { record } = this.owned('session', identity, session);
+      return this.describe(String(session), record);
+    });
   }
   /** `PUT <endpoint>/sessions/:id/chunks/:index`: append exactly the next chunk. */
   async receiveChunk(
@@ -783,7 +877,9 @@ export class UploadsService
     response?: object,
   ): Promise<SessionDescription> {
     try {
-      return await this.#receiveChunk(request, session, index);
+      return await this.#report(request, 'receive-chunk', () =>
+        this.#receiveChunk(request, session, index),
+      );
     } catch (error) {
       this.markClose(request, response);
       throw error;
@@ -875,7 +971,10 @@ export class UploadsService
       this.options.instrumentation,
       'nestvexa.upload.receive',
       { 'nestvexa.upload.mode': 'chunked' },
-      () => this.#completeSession(request, session, body),
+      () =>
+        this.#report(request, 'complete-session', () =>
+          this.#completeSession(request, session, body),
+        ),
       receiptAttributes,
     );
   }
@@ -988,12 +1087,15 @@ export class UploadsService
     kind: 'session' | 'file',
     id: unknown,
   ): Promise<void> {
-    const identity = await this.admit(request, true);
-    await this.#discard(identity, kind, id);
+    await this.#report(request, 'discard', async () =>
+      this.#discard(await this.admit(request, true), kind, id),
+    );
   }
   /** Server-side cancellation of a pending upload token for the current identity. */
   async discard(request: object, token: string): Promise<void> {
-    await this.#discard(await this.identity(request), 'file', token);
+    await this.#report(request, 'discard', async () =>
+      this.#discard(await this.identity(request), 'file', token),
+    );
   }
   async #discard(
     identity: UploadIdentity,
@@ -1014,11 +1116,13 @@ export class UploadsService
     token: string,
     options: { readonly purpose: string },
   ): Promise<UploadReceipt> {
-    const identity = await this.identity(request);
-    const { record } = this.owned('file', identity, token);
-    if (record.purpose !== options.purpose) fail(403, 'PURPOSE_MISMATCH');
-    if (record.busy || !record.sha256) fail(409, 'UPLOAD_BUSY');
-    return this.receipt(token, record);
+    return this.#report(request, 'peek', async () => {
+      const identity = await this.identity(request);
+      const { record } = this.owned('file', identity, token);
+      if (record.purpose !== options.purpose) fail(403, 'PURPOSE_MISMATCH');
+      if (record.busy || !record.sha256) fail(409, 'UPLOAD_BUSY');
+      return this.receipt(token, record);
+    });
   }
 
   /**
@@ -1039,7 +1143,10 @@ export class UploadsService
       this.options.instrumentation,
       'nestvexa.upload.finalize',
       {},
-      () => this.#finalize(request, token, options),
+      () =>
+        this.#report(request, 'finalize', () =>
+          this.#finalize(request, token, options),
+        ),
       (file) => ({
         'nestvexa.upload.purpose': file.purpose,
         'nestvexa.upload.bytes': file.size,
@@ -1196,7 +1303,10 @@ export class UploadsService
         this.options.instrumentation,
         'nestvexa.upload.receive',
         { 'nestvexa.upload.mode': 'form' },
-        () => this.#receiveForm(request, options),
+        () =>
+          this.#report(request, 'receive-form', () =>
+            this.#receiveForm(request, options),
+          ),
         (result) => ({
           'nestvexa.upload.files': result.files.length,
           'nestvexa.upload.bytes': result.files.reduce(

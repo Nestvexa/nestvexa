@@ -32,7 +32,7 @@ import {
 } from './action-policy.js';
 import type { ActionPolicy, LiveActionCoordination } from './action-policy.js';
 import { putSharedDownload, takeSharedDownload } from './downloads.js';
-import { MemoryLiveStore } from './store.js';
+import { isForeignStateFailure, MemoryLiveStore } from './store.js';
 import type {
   ChildReference,
   LiveStateStore,
@@ -68,6 +68,12 @@ import type {
   LiveKernelIdentitySource,
   LiveKernelPrincipal,
 } from './kernel.js';
+
+import { reportSecurityEvent } from './security-audit.js';
+import type {
+  SecurityAuditHook,
+  SecurityAuditHookEvent,
+} from './security-audit.js';
 
 export const LIVE_OPTIONS = Symbol('nv:live-options');
 export interface LiveIdentity {
@@ -188,6 +194,13 @@ export interface LiveHostOptions {
    * capabilities once under `policyOwner` (default `live`).
    */
   readonly featureRegistry?: LiveFeatureRegistry;
+  /**
+   * Opt-in security audit hook (structural; for example `SecurityAuditLog`
+   * from @nestvexa/core). Live reports refused mounts, actions, text
+   * streams and downloads with their closed error code and component name.
+   * Failures of the hook are ignored and never change a response.
+   */
+  readonly securityAudit?: SecurityAuditHook;
 }
 /** Static shape of a registered component, for development inspectors. */
 export interface LiveComponentDescription {
@@ -417,6 +430,38 @@ function errorAttributes(
     ? { status: error.getStatus(), 'nestvexa.error_code': code }
     : { status: error.getStatus() };
 }
+/** Refusal codes that are security events; other codes are not reported. */
+const auditedCodes: ReadonlyMap<string, SecurityAuditHookEvent['type']> =
+  new Map([
+    ['ORIGIN_REJECTED', 'origin'],
+    ['CSRF_REJECTED', 'csrf'],
+    ['IDENTITY_REQUIRED', 'authentication'],
+    ['ACTION_FORBIDDEN', 'authorization'],
+    ['COMPONENT_FORBIDDEN', 'authorization'],
+    ['STREAM_FORBIDDEN', 'authorization'],
+    ['ADMISSION_REQUIRED', 'authorization'],
+    ['IDENTITY_CHANGED', 'identity-mismatch'],
+    ['RATE_LIMIT', 'rate-limit'],
+    ['INVALID_SNAPSHOT', 'token'],
+    ['COMPONENT_MISMATCH', 'token'],
+    ['DOWNLOAD_UNAVAILABLE', 'token'],
+    ['INVALID_REQUEST', 'input'],
+    ['INVALID_CAPABILITIES', 'input'],
+    ['INVALID_STREAM_REFERENCE', 'input'],
+    ['UNEXPECTED_INPUT', 'input'],
+    ['UNKNOWN_ACTION', 'input'],
+    ['STATE_LOCKED', 'input'],
+    ['IDEMPOTENCY_CONFLICT', 'input'],
+  ]);
+/** Decided before an action runs: in an action these codes come from host code. */
+const admissionTypes: ReadonlySet<SecurityAuditHookEvent['type']> = new Set([
+  'origin',
+  'csrf',
+  'authentication',
+  'rate-limit',
+]);
+/** Public errors whose reference exists but belongs to another identity. */
+const foreignReferences = new WeakSet<object>();
 function responseHtmlBytes(response: unknown): number {
   const html: unknown =
     typeof response === 'object' && response !== null
@@ -425,11 +470,14 @@ function responseHtmlBytes(response: unknown): number {
   return typeof html === 'string' ? Buffer.byteLength(html) : 0;
 }
 function mapped(error: unknown): never {
-  if (error instanceof LiveProtocolError)
-    throw new HttpException(
+  if (error instanceof LiveProtocolError) {
+    const exception = new HttpException(
       { statusCode: error.status, code: error.code },
       error.status,
     );
+    if (isForeignStateFailure(error)) foreignReferences.add(exception);
+    throw exception;
+  }
   throw error;
 }
 /** The `@Title` value: plain text, 1–200 characters without control characters. */
@@ -553,6 +601,8 @@ export class LiveRuntime implements OnApplicationShutdown {
   readonly #sharedDownloads: LiveActionCoordination | undefined;
   /** Origin, CSRF and authorization decisions (the kernel registry when configured). */
   readonly #policy: LivePolicyEnforcer;
+  /** Last identity resolved for a request, for the security audit hook only. */
+  readonly #audited = new WeakMap<object, LiveIdentity>();
   /** Seconds until the rate-limit window of a rejected request resets. */
   readonly #retryAfter = new WeakMap<object, number>();
   constructor(
@@ -660,7 +710,7 @@ export class LiveRuntime implements OnApplicationShutdown {
       fail(401, 'IDENTITY_REQUIRED');
     const source = this.options.kernelIdentity;
     if (!source)
-      return Object.freeze({
+      return this.resolved(request, {
         binding: identity.binding,
         csrfToken: identity.csrfToken,
       });
@@ -672,11 +722,57 @@ export class LiveRuntime implements OnApplicationShutdown {
     }
     if (this.closed) fail(503, 'LIVE_SHUTDOWN');
     if (!kernel) return fail(401, 'IDENTITY_REQUIRED');
-    return Object.freeze({
+    return this.resolved(request, {
       binding: scopeBinding(identity.binding, kernel),
       csrfToken: identity.csrfToken,
       ...kernel,
     });
+  }
+  private resolved(request: object, identity: LiveIdentity): LiveIdentity {
+    const frozen = Object.freeze(identity);
+    if (this.options.securityAudit) this.#audited.set(request, frozen);
+    return frozen;
+  }
+  /** Report a refusal to the security audit hook and rethrow it unchanged. */
+  private async audited<T>(
+    request: object,
+    target: string,
+    work: () => Promise<T>,
+    executing = false,
+  ): Promise<T> {
+    const hook = this.options.securityAudit;
+    if (!hook) return work();
+    try {
+      return await work();
+    } catch (error) {
+      const { status, 'nestvexa.error_code': code } = errorAttributes(error);
+      const type =
+        typeof code === 'string' ? auditedCodes.get(code) : undefined;
+      if (
+        typeof code === 'string' &&
+        type !== undefined &&
+        !(executing && admissionTypes.has(type))
+      ) {
+        const identity = this.#audited.get(request);
+        reportSecurityEvent(hook, {
+          type:
+            isForeignStateFailure(error) ||
+            (error instanceof Error && foreignReferences.has(error))
+              ? 'identity-mismatch'
+              : type,
+          source: 'live',
+          code,
+          target,
+          request,
+          ...(typeof status === 'number' ? { status } : {}),
+          ...(identity === undefined ? {} : { subject: identity.binding }),
+          ...(identity?.tenant === undefined
+            ? {}
+            : { tenant: identity.tenant }),
+        });
+      }
+      throw error;
+    }
   }
   private limit(identity: LiveIdentity, request: object): void {
     const now = Date.now();
@@ -740,7 +836,10 @@ export class LiveRuntime implements OnApplicationShutdown {
         'nestvexa.action': action,
         ...this.correlation(request),
       },
-      () => this.admitUntraced(request, component, action),
+      () =>
+        this.audited(request, `${component.name}.${action}`, () =>
+          this.admitUntraced(request, component, action),
+        ),
     );
   }
   private async admitUntraced(
@@ -838,6 +937,22 @@ export class LiveRuntime implements OnApplicationShutdown {
       ['constructor', 'prototype', '__proto__'].includes(streamId)
     )
       throw new Error('Invalid registered stream identifier');
+    const target = `${component.name}.$stream:${streamId}`;
+    const authorization = await this.audited(request, target, () =>
+      this.streamAuthorization(request, component, streamId, reference),
+    );
+    return Object.freeze({
+      ...authorization,
+      revalidate: () =>
+        this.audited(request, target, () => authorization.revalidate()),
+    });
+  }
+  private async streamAuthorization(
+    request: object,
+    component: ComponentDefinition,
+    streamId: string,
+    reference: Readonly<{ snapshot: string; revision: number }>,
+  ): Promise<TextStreamAuthorization> {
     if (Reflect.get(request, 'method') !== 'POST') fail(405, 'STREAM_METHOD');
     if (!this.#policy.originAllowed(header(request, 'origin')))
       fail(403, 'ORIGIN_REJECTED');
@@ -1542,7 +1657,10 @@ export class LiveRuntime implements OnApplicationShutdown {
       this.traced(
         'nestvexa.live.mount',
         { 'nestvexa.component': definition.name, ...this.correlation(request) },
-        () => this.mountUntraced(type, request),
+        () =>
+          this.audited(request, `${definition.name}.$mount`, () =>
+            this.mountUntraced(type, request),
+          ),
       ),
     );
   }
@@ -1640,8 +1758,14 @@ export class LiveRuntime implements OnApplicationShutdown {
   }
   async execute(request: object, input: unknown): Promise<unknown> {
     const admitted = this.#admissions.get(request);
-    if (!admitted || !this.options.instrumentation)
-      return this.tracked(this.executeUntraced(request, input));
+    const run = () =>
+      this.audited(
+        request,
+        admitted ? `${admitted.component.name}.${admitted.action}` : '',
+        () => this.executeUntraced(request, input),
+        true,
+      );
+    if (!admitted || !this.options.instrumentation) return this.tracked(run());
     return this.tracked(
       this.traced(
         'nestvexa.live.action',
@@ -1651,7 +1775,7 @@ export class LiveRuntime implements OnApplicationShutdown {
           'nestvexa.revision': admitted.payload.revision,
           ...this.correlation(request),
         },
-        () => this.executeUntraced(request, input),
+        run,
         // Server side of the client morph: the size of the HTML it applies.
         (response) => ({
           'nestvexa.response_html_bytes': responseHtmlBytes(response),
@@ -2037,6 +2161,15 @@ export class LiveRuntime implements OnApplicationShutdown {
     component: ComponentDefinition,
     token: unknown,
   ): Promise<StreamableFile> {
+    return this.audited(request, `${component.name}.$download`, () =>
+      this.serveDownload(request, component, token),
+    );
+  }
+  private async serveDownload(
+    request: object,
+    component: ComponentDefinition,
+    token: unknown,
+  ): Promise<StreamableFile> {
     if (this.closed) fail(503, 'LIVE_SHUTDOWN');
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token))
       fail(404, 'DOWNLOAD_UNAVAILABLE');
@@ -2073,8 +2206,15 @@ export class LiveRuntime implements OnApplicationShutdown {
     }
     const identity = await this.identity(request);
     const binding = createHash('sha256').update(identity.binding).digest();
-    if (!timingSafeEqual(binding, entry.binding))
-      fail(404, 'DOWNLOAD_UNAVAILABLE');
+    if (!timingSafeEqual(binding, entry.binding)) {
+      // Same response as an unknown token; only the audit hook can tell.
+      const error = new HttpException(
+        { statusCode: 404, code: 'DOWNLOAD_UNAVAILABLE' },
+        404,
+      );
+      foreignReferences.add(error);
+      throw error;
+    }
     // Consume before streaming: a token is never served twice.
     this.#downloads.delete(token);
     return new StreamableFile(Buffer.from(entry.download.body), {

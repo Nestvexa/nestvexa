@@ -113,3 +113,7 @@ export type {
   ActionKernelIdentitySource,
   ActionKernelPrincipal,
 } from './kernel.js';
+export type {
+  SecurityAuditHook,
+  SecurityAuditHookEvent,
+} from './security-audit.js';

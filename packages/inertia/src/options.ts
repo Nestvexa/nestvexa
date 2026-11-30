@@ -21,6 +21,8 @@ import type { InertiaPageObject } from './page.js';
 import { OnceProp, once } from './props.js';
 import { hasControlCharacter, validComponent } from './text.js';
 import { isFeatureRegistry, isKernelIdentitySource } from './kernel.js';
+import { isSecurityAuditHook } from './security-audit.js';
+import type { SecurityAuditHook } from './security-audit.js';
 import type {
   InertiaFeatureRegistry,
   InertiaKernelIdentitySource,
@@ -216,6 +218,13 @@ export interface InertiaModuleOptions extends InertiaAppOptions {
    * `policyOwner` (default `inertia`).
    */
   readonly featureRegistry?: InertiaFeatureRegistry;
+  /**
+   * Opt-in security audit hook (structural; for example `SecurityAuditLog`
+   * from @nestvexa/core). Inertia reports origin, CSRF, identity and page
+   * refusals, malformed protocol headers and unsafe redirect targets.
+   * Failures of the hook are ignored and never change a response.
+   */
+  readonly securityAudit?: SecurityAuditHook;
 }
 
 export interface ResolvedApp {
@@ -261,6 +270,7 @@ export interface ResolvedOptions {
   readonly policyOwner: string;
   readonly kernelIdentity: InertiaKernelIdentitySource | undefined;
   readonly featureRegistry: InertiaFeatureRegistry | undefined;
+  readonly securityAudit: SecurityAuditHook | undefined;
 }
 
 const idPattern = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
@@ -339,6 +349,7 @@ export function resolveOptions(
     policyOwner,
     kernelIdentity,
     featureRegistry,
+    securityAudit,
     ...base
   } = options;
   if (policies !== undefined && !isInertiaPolicyRegistry(policies))
@@ -359,6 +370,10 @@ export function resolveOptions(
   if (featureRegistry !== undefined && !isFeatureRegistry(featureRegistry))
     throw new InertiaConfigurationError(
       'featureRegistry must implement registerFeature(feature)',
+    );
+  if (securityAudit !== undefined && !isSecurityAuditHook(securityAudit))
+    throw new InertiaConfigurationError(
+      'securityAudit must implement report(event)',
     );
   const apps = new Map<string, ResolvedApp>();
   if (named && Object.keys(named).length) {
@@ -447,6 +462,7 @@ export function resolveOptions(
     policyOwner: policyOwner ?? 'inertia',
     kernelIdentity,
     featureRegistry,
+    securityAudit,
   });
 }
 

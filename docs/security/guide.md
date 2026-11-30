@@ -199,11 +199,20 @@ afterwards.
 - Log through `createLogger()` or `redact()` from `@nestvexa/observability`, which
   strip passwords, tokens, cookies, sessions, CSRF values, snapshots and
   bindings. Live spans never carry state, identities or HTML.
+- Turn on the [security audit log](../guides/observability.md#security-audit-log)
+  (`securityAudit` in the kernel registration) and pass it to every package you
+  use. It records refused origins, CSRF tokens, identities, permissions, rate
+  limits, tokens and uploads, with keyed pseudonyms instead of identities and no
+  payloads or tokens. Alert on `identity-mismatch` and on growing `failed` or
+  `suppressed` counts. Send the events to storage that the application cannot
+  modify, and log your own sign-ins and host guard refusals as well.
 - If a session or signing secret leaks: rotate the session secret, rotate
   realtime secrets (the first of `secrets` signs, the others still verify, so you
   can roll), and revoke affected bindings in the Live store and realtime. Pending
   upload tokens expire with `tokenTtlMs` (default 15 minutes) and are dropped on
-  restart; `uploads.discard(request, token)` cancels one immediately.
+  restart; `uploads.discard(request, token)` cancels one immediately. The
+  [cryptographic inventory](crypto-inventory.md#managed-keys) lists every key and
+  how to rotate it.
 - Apply dependency overrides in your own app too: for example the Multer override
   described in [host hardening](hardening.md) does not transfer from this
   repository's lockfile.

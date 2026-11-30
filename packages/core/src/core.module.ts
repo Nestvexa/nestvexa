@@ -35,6 +35,11 @@ import type { NestvexaExtension } from './extensions.js';
 import type { RedactionOptions } from './redaction.js';
 import { NestvexaRegistry } from './features.js';
 import { FeatureCapabilityRegistry } from './registry.js';
+import {
+  NESTVEXA_SECURITY_AUDIT_OPTIONS,
+  SecurityAuditLog,
+} from './security-audit.js';
+import type { SecurityAuditOptions } from './security-audit.js';
 import { SecurityPolicyRegistry } from './security.js';
 
 /** Class-based async configuration, the Nest `useClass`/`useExisting` convention. */
@@ -56,6 +61,8 @@ export interface CoreModuleRegistration {
   readonly errorLogger?: LoggerService;
   /** Extra sensitive key fragments for error logs. */
   readonly redaction?: RedactionOptions;
+  /** Turns on the security event log (`SecurityAuditLog`); off without it. */
+  readonly securityAudit?: SecurityAuditOptions;
 }
 
 interface AsyncBase extends CoreModuleRegistration {
@@ -89,6 +96,7 @@ const exported = [
   FeatureCapabilityRegistry,
   RequestContextFactory,
   SecurityPolicyRegistry,
+  SecurityAuditLog,
   DiagnosticsRegistry,
   NestvexaExceptionFilter,
   NestvexaExtensionHost,
@@ -107,6 +115,11 @@ function kernel(registration: CoreModuleRegistration | undefined): Provider[] {
     },
     RequestContextFactory,
     SecurityPolicyRegistry,
+    {
+      provide: NESTVEXA_SECURITY_AUDIT_OPTIONS,
+      useValue: value('securityAudit'),
+    },
+    SecurityAuditLog,
     { provide: NESTVEXA_DIAGNOSTICS_OPTIONS, useValue: value('diagnostics') },
     DiagnosticsRegistry,
     { provide: NESTVEXA_ERROR_LOGGER, useValue: value('errorLogger') },

@@ -127,6 +127,15 @@ The exact wire contract, every error code and every limit are in the [Live proto
 
 Live depends on `@nestvexa/views`, not on `@nestvexa/core`; see [ADR 0030](../../docs/adr/0030-live-kernel-boundary.md).
 
+## Security audit
+
+`securityAudit` (for example `SecurityAuditLog` from `@nestvexa/core`) receives
+refused mounts, actions, `$sync`, text
+streams and downloads, with their closed error code. The default is none. A throwing or rejecting hook never changes a
+response, and responses never say whose reference was presented. A custom hook
+gets the request and the raw identity, so it must hash and filter them itself.
+See the [security audit log](../../docs/guides/observability.md#security-audit-log).
+
 ## Defaults, security and performance
 
 Read [protocol](../../docs/guides/live-protocol.md) for the 64 KiB/depth/node limits, token binding, 15-minute fixed expiry, capacity 1000, revision conflicts and failure invalidation. Default rate limit is 60 requests/minute per binding. Configure host body parser limits before parsing. The default `MemoryLiveStore` is single-process; replicas share state through `RedisLiveStore` (see State stores above). There is no exactly-once guarantee for external side effects: failed callbacks invalidate state because external side effects may already have happened. The browser retries only actions declared idempotent, with the same request ID. The host must revoke the binding on logout. Host policies and handlers need their own external-operation timeouts.

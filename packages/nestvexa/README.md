@@ -56,6 +56,11 @@ Put `{{nvScripts}}` or `{{nvScripts nonce=nvRequest.cspNonce}}` in the document 
 
 Automatic browser startup can register read-only stream endpoints with `browser: { streams: { summary: { endpoint: '/reports/summary' } } }` in the Live registration. The host implements and authorizes each ordinary Nest POST route. Endpoint paths include any public host prefix. See [text streams](../../docs/guides/text-streams.md) and [sorting](../../docs/reference/nv-sort.md) for the runnable HBS example, security boundaries and limitations. Manual browser mode configures its client directly instead of accepting an unused server stream map. `browser.realtime` passes the realtime endpoint and transport to the boot module when `@nestvexa/realtime` is installed ([realtime](../realtime/README.md)).
 
+The umbrella also passes the kernel `SecurityAuditLog` to Live as
+`securityAudit`, which the Live policy factory cannot set. It is off until the
+kernel registration sets `securityAudit: { sink }`. Pass the log to the other
+packages yourself. See the [security audit log](../../docs/guides/observability.md#security-audit-log).
+
 ## Explicit browser asset hosting
 
 ```ts

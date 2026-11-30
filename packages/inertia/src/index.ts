@@ -159,3 +159,7 @@ export type {
   InertiaKernelPrincipal,
 } from './kernel.js';
 export { KERNEL_IDENTITY_PROP } from './service.js';
+export type {
+  SecurityAuditHook,
+  SecurityAuditHookEvent,
+} from './security-audit.js';

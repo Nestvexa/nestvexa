@@ -153,6 +153,10 @@ export {
   type LiveTransactionResult,
   type MemoryLiveStoreOptions,
 } from './store.js';
+export type {
+  SecurityAuditHook,
+  SecurityAuditHookEvent,
+} from './security-audit.js';
 export {
   createTextStreamResponse,
   parseTextStreamRequest,

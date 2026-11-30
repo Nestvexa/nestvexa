@@ -296,6 +296,25 @@ principal id or roles. [tests/kernel-transports.test.ts](../../tests/kernel-tran
 proves one user and tenant across MVC, Live, Inertia, server actions, uploads and
 realtime on Express and Fastify.
 
+## Security audit log
+
+`SecurityAuditLog` turns refused requests into structured
+`nestvexa.security-audit/1` events. It is off until `securityAudit` is set in the
+kernel registration (`CoreModule.forRoot(options, { securityAudit })`):
+
+| Option               | Default                 | Meaning                                                                                                  |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `sink`               | required                | Receives every event. A throwing or rejecting sink never changes a request; slow synchronous work delays it |
+| `subjectKey`         | random key per process  | At least 32 bytes, for HMAC-SHA256 subject and tenant pseudonyms                                         |
+| `maxEventsPerMinute` | 600                     | Budget per event type. Dropped events are counted in a `suppressed` summary                              |
+| `maxPending`         | 1000                    | Unfinished asynchronous sink calls allowed at once                                                       |
+
+Pass the log as `securityAudit` to the feature packages. `stats` counts emitted,
+suppressed and failed events, and `flush()` emits pending summaries (also at
+shutdown). Event fields, coverage and limits are in the
+[observability guide](../../docs/guides/observability.md#security-audit-log); tests are in
+`tests/security-audit.test.ts`.
+
 ## Slow-client bounds
 
 `boundHttpServer(server, { headersTimeoutMs?, requestTimeoutMs? })` enforces

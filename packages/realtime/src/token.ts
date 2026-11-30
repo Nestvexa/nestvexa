@@ -9,6 +9,13 @@ export function parseChannel(value: unknown): string {
 }
 export class RealtimeTokenError extends Error {
   override readonly name = 'RealtimeTokenError';
+  constructor(
+    message: string,
+    /** True for a valid token of another identity (audit only). */
+    readonly foreign = false,
+  ) {
+    super(message);
+  }
 }
 export interface SubscriptionClaims {
   /** SHA-256 of the identity binding; the binding itself never leaves the server. */
@@ -121,6 +128,7 @@ export function createTokenSigner(options: {
       )
         throw new RealtimeTokenError(
           'Realtime token belongs to another identity',
+          true,
         );
       return Object.freeze({
         identity,

@@ -109,6 +109,106 @@ available through the client `onDiagnostic` option.
 
 The package README lists every attribute and option.
 
+## Security audit log
+
+`SecurityAuditLog` in `@nestvexa/core` records refused requests as structured
+events. It is off until the host supplies a sink, in the third argument of
+`NestvexaModule.forRoot` or the second of `CoreModule.forRoot` (for
+`forRootAsync`, put `securityAudit` in the options):
+
+```ts
+NestvexaModule.forRoot(options, live, {
+  global: true,
+  securityAudit: {
+    // One JSON object per line. Events contain no quotes or line breaks.
+    sink: (event) => auditFile.write(`${JSON.stringify(event)}\n`),
+    subjectKey: config.auditSubjectKey, // at least 32 bytes
+  },
+});
+
+// Every other package takes the log as a structural option:
+ActionsModule.registerAsync({
+  groups: [OrderActions],
+  inject: [SecurityAuditLog],
+  useFactory: (securityAudit: SecurityAuditLog) => ({
+    ...actionPolicies,
+    securityAudit,
+  }),
+});
+```
+
+The `nestvexa` umbrella passes the log to Live itself. Pass it as
+`securityAudit` to `ActionsModule`, `UploadsModule`, `InertiaModule` and
+`RealtimeModule`, and to `LiveModule` when you use it without the umbrella.
+
+| Field       | Value                                                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`    | `nestvexa.security-audit/1`                                                                                                                                       |
+| `time`      | ISO 8601 in UTC                                                                                                                                                   |
+| `type`      | `origin`, `csrf`, `authentication`, `authorization`, `rate-limit`, `identity-mismatch`, `token`, `upload` or `input`                                              |
+| `outcome`   | `denied`, or `suppressed` for a summary of dropped events (with `count`)                                                                                          |
+| `source`    | `live`, `actions`, `uploads`, `inertia` or `realtime` (`audit` for summaries)                                                                                     |
+| `code`      | The package's closed code, such as `CSRF_REJECTED` or `UPLOAD_INFECTED`; server actions use their reason, such as `POLICY`                                        |
+| `status`    | HTTP status of the refusal                                                                                                                                        |
+| `target`    | The component and action, action group and ID, upload operation, page component or realtime transport                                                             |
+| `requestId` | The kernel correlation ID, or the request ID in a server action response. By default, the kernel accepts a well-formed `x-request-id` (`trustIncomingCorrelation`) |
+| `subject`   | Keyed pseudonym of the identity binding (Live, uploads, realtime), action subject or Inertia principal, when known                                                |
+| `tenant`    | Keyed pseudonym of the tenant, when known                                                                                                                         |
+
+What is reported:
+
+- **Live:** refused mounts, actions, `$sync`, text streams and downloads.
+- **Server actions:** refused calls and job requests, and reused idempotency
+  keys.
+- **Uploads:** refused requests, quotas, tokens and files, including infected
+  files and failed scans.
+- **Inertia:** origin, CSRF, identity and page refusals, malformed protocol
+  headers and unsafe redirect targets. Origin and CSRF refusals have no
+  subject, because they are decided before the identity is resolved.
+- **Realtime:** refused upgrades, subscriptions, publishes and presence reads,
+  and connections closed because they lost their identity or channel.
+
+`identity-mismatch` means that the reference or token exists but belongs to
+someone else. The response still looks the same as for an unknown reference.
+Shared Live downloads (`RedisLiveStore`) cannot tell the two apart and report
+`token`.
+
+**Not reported:** successful requests, sign-ins and other authentication
+operations (host-owned), refusals by host guards, pipes and handlers, bodies the
+HTTP adapter rejects before Nestvexa sees them, malformed upload references
+rejected by form parsing, `@nestvexa/forms` CSRF failures, and unexpected server
+errors, which go to the exception filter's logger.
+
+Guarantees:
+
+- **No sensitive data.** Events never contain payloads, headers, cookies,
+  tokens, file names, URLs or raw identities. Subjects and tenants are
+  HMAC-SHA256 pseudonyms. Set `subjectKey` to correlate events across restarts
+  and replicas; by default each process uses its own random key. A pseudonym is
+  still personal data if your key can link it to a person.
+- **No log injection.** Codes and IDs must match strict patterns. Other
+  characters in `target` are percent-encoded, so an event cannot add a field,
+  quote or line.
+- **No effect on requests.** Events are sent after the decision. A throwing,
+  rejecting or never-settling sink cannot change a decision or a response. Slow
+  synchronous work in the sink still delays the response, so buffer or hand off
+  writes. `SecurityAuditLog.stats` counts `emitted`, `suppressed` and `failed`
+  events: alert when the last two grow.
+- **Bounded.** Each type has its own budget of 600 events per minute
+  (`maxEventsPerMinute`), so a flood of one type cannot hide another, and at
+  most 1000 asynchronous sink calls may be unfinished (`maxPending`). When
+  events were dropped, a `suppressed` summary with their `count` follows at the
+  end of the minute and at shutdown. Within one type, a flood by one client can
+  still crowd out events from others.
+
+A custom object with a `report(event)` method also works as `securityAudit`.
+It receives the request object and the **raw** identity and tenant, and nothing
+is bounded or encoded, so it must hash and filter them itself. Use
+`SecurityAuditLog` unless you need that.
+
+Log storage, access control, retention and alerting are host-owned. Tests:
+`tests/security-audit.test.ts` (Express and Fastify).
+
 ## Development panel
 
 ```ts
@@ -228,7 +328,7 @@ or `DevtoolsModule` is registered in a file without a `NODE_ENV` guard.
 ## Testing
 
 ```sh
-pnpm build && pnpm vitest run tests/observability.test.ts tests/observability-tracing.test.ts tests/observability-spans.test.ts tests/devtools-inspector.test.ts tests/devtools-browser.test.ts tests/dev-errors.test.ts
+pnpm build && pnpm vitest run tests/observability.test.ts tests/observability-tracing.test.ts tests/observability-spans.test.ts tests/devtools-inspector.test.ts tests/devtools-browser.test.ts tests/dev-errors.test.ts tests/security-audit.test.ts
 ```
 
 Package: [@nestvexa/observability](../../packages/observability/README.md). Design: [ADR 0010](../adr/0010-observability-and-performance.md).

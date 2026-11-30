@@ -53,6 +53,8 @@ import type {
   RealtimeKernelIdentitySource,
 } from './kernel.js';
 import type { TokenSigner } from './token.js';
+import { isSecurityAuditHook, reportSecurityEvent } from './security-audit.js';
+import type { SecurityAuditHook } from './security-audit.js';
 
 export const REALTIME_OPTIONS = Symbol('nv:realtime-options');
 /** Server transports, in preference order for `auto` clients. */
@@ -118,6 +120,14 @@ export interface RealtimeModuleOptions {
    * capabilities as feature `realtime`.
    */
   readonly featureRegistry?: RealtimeFeatureRegistry;
+  /**
+   * Opt-in security audit hook (structural; for example `SecurityAuditLog`
+   * from @nestvexa/core). Realtime reports refused upgrades,
+   * subscriptions, publishes and presence reads, and connections that
+   * lose their identity or channel while open.
+   * Failures of the hook are ignored and never change a response.
+   */
+  readonly securityAudit?: SecurityAuditHook;
 }
 const defaults: Required<HubLimits> = {
   maxConnections: 1000,
@@ -168,6 +178,11 @@ function validate(options: RealtimeModuleOptions): HubLimits {
     throw new Error(
       'Realtime featureRegistry must implement registerFeature(feature)',
     );
+  if (
+    options.securityAudit !== undefined &&
+    !isSecurityAuditHook(options.securityAudit)
+  )
+    throw new Error('Realtime securityAudit must implement report(event)');
   const limits = { ...defaults, ...options.limits };
   for (const [name, value] of Object.entries(limits))
     if (!Number.isSafeInteger(value) || value < 1)
@@ -260,7 +275,14 @@ export class RealtimeService
       options,
       this.#limits,
       options.instrumentation,
-      shared ? { onPresenceChange: (channel) => this.#changed(channel) } : {},
+      {
+        ...(shared
+          ? { onPresenceChange: (channel: string) => this.#changed(channel) }
+          : {}),
+        ...(options.securityAudit === undefined
+          ? {}
+          : { securityAudit: options.securityAudit }),
+      },
     );
     const transports = options.transports ?? allTransports;
     const offered = (name: RealtimeTransportName) =>
@@ -352,6 +374,23 @@ export class RealtimeService
       }
     });
   }
+  /** Report a refused host call (publish, presence) for `identity`. */
+  #refused(
+    type: 'rate-limit' | 'authorization',
+    code: string,
+    status: number,
+    identity: RealtimeIdentity,
+  ): void {
+    reportSecurityEvent(this.options.securityAudit, {
+      type,
+      source: 'realtime',
+      code,
+      status,
+      target: type === 'rate-limit' ? 'publish' : 'presence',
+      subject: identity.binding,
+      ...(identity.tenant === undefined ? {} : { tenant: identity.tenant }),
+    });
+  }
   /**
    * Invalidate subscribers of a channel. `data` is public JSON (≤16 KiB).
    * Pass the acting `identity` for user-triggered publishes: it is charged
@@ -365,8 +404,10 @@ export class RealtimeService
     if (
       options.identity !== undefined &&
       !this.hub.takePublish(options.identity)
-    )
+    ) {
+      this.#refused('rate-limit', 'RATE_LIMITED', 429, options.identity);
       throw new HttpException({ statusCode: 429, code: 'RATE_LIMITED' }, 429);
+    }
     const span = startSpan(
       this.options.instrumentation,
       'nestvexa.realtime.publish',
@@ -399,11 +440,13 @@ export class RealtimeService
     channel: string,
   ): Promise<PresenceSnapshot> {
     const name = parseChannel(channel);
-    if (!(await this.options.authorizeChannel(identity, name)))
+    if (!(await this.options.authorizeChannel(identity, name))) {
+      this.#refused('authorization', 'CHANNEL_FORBIDDEN', 403, identity);
       throw new HttpException(
         { statusCode: 403, code: 'CHANNEL_FORBIDDEN' },
         403,
       );
+    }
     const local = this.hub.presence(name);
     const shared = this.options.presence;
     if (!shared) return local;
@@ -644,6 +687,7 @@ function controller(endpoint: string): Type<object> {
           sink,
           cursor,
           'sse',
+          request,
         );
       } catch (error) {
         rejection(error);
@@ -703,6 +747,7 @@ function controller(endpoint: string): Type<object> {
           sink,
           cursor,
           'poll',
+          request,
         );
       } catch (error) {
         rejection(error);
@@ -855,6 +900,14 @@ export async function attachRealtimeWebSocket(
     if (!owns(request)) return;
     // Cross-site WebSocket hijacking defense: browsers always send Origin.
     if (request.headers.origin !== service.options.origin) {
+      reportSecurityEvent(service.options.securityAudit, {
+        type: 'origin',
+        source: 'realtime',
+        code: 'ORIGIN_REJECTED',
+        status: 403,
+        target: 'websocket',
+        request,
+      });
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
@@ -917,6 +970,7 @@ export async function attachRealtimeWebSocket(
               sink,
               parseCursor(cursor),
               'websocket',
+              request,
             );
             if (open) ws.send(JSON.stringify({ type: 'ready' }));
             else subscription.close();

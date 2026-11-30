@@ -80,3 +80,7 @@ export type {
   RealtimeKernelIdentitySource,
   RealtimeKernelPrincipal,
 } from './kernel.js';
+export type {
+  SecurityAuditHook,
+  SecurityAuditHookEvent,
+} from './security-audit.js';
