@@ -21795,34 +21795,11 @@
         "examples/inertia-react/client/pages/Home.tsx"
       ],
       "securityNotes": "A write without the XSRF header gets 403, and disallowed file types are refused. The documents form submits an opaque upload token instead of the file, and a forged token is refused.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Evidence not confirmed: The second review cited examples/inertia-react/src/features.ts without opening it and had read main.ts only from line 60. No missing behaviour is known; confirm the evidence before marking this Done again."
+      ]
     },
     {
       "sourceKey": "f09124860defe232c07e9c68f417d3f0dea803345fc927bc040b69421c264ecb",
@@ -21856,34 +21833,11 @@
         "examples/inertia-react/client/pages/Features/Actions.tsx"
       ],
       "securityNotes": "Guards and ownership checks run again on every partial reload, on Express and Fastify. After revocation the request gets 403, and another user's resource gives 404; neither runs a prop factory. Headers cannot select a prop the handler withheld. The action endpoint returns 403 for a missing CSRF token or a foreign origin.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Evidence not confirmed: The cited guide (react.md) does not cover typed route links, and the second review had read routes.ts and resolver.ts only in part. No missing behaviour is known; confirm the evidence before marking this Done again."
+      ]
     },
     {
       "sourceKey": "7aa8a697303a83d1faebfbcd5b0813a7d89f1de733c4efc42dce6f6670fd7255",
@@ -22152,34 +22106,11 @@
         "examples/inertia-svelte/client/pages/Broken.svelte"
       ],
       "securityNotes": "A write without the XSRF header gets 403. A refused file type never gets an upload token, and a forged token is refused when the form is submitted.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Evidence not confirmed: The cited guide (svelte.md) does not cover uploads, form validation or versioning, and the second review had not opened the Svelte features.ts or read the first part of main.ts. No missing behaviour is known; confirm the evidence before marking this Done again."
+      ]
     },
     {
       "sourceKey": "277c596a3d8ebc72afc7391691684c1d768ba2a53e63c29df9696ee36e5ee4ca",
@@ -22292,34 +22223,11 @@
         "examples/integration-matrix/README.md"
       ],
       "securityNotes": "Item text is escaped in SSR (islands-bundle.test.ts) and in the browser. The response nonce and the CSP-violation check are asserted for islands-vite, not for the hybrid dashboard.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Evidence not confirmed: The second review cited docs/architecture/overview.md without opening it and had read only the first 150 lines of islands-vite.spec.ts. No missing behaviour is known; confirm the evidence before marking this Done again."
+      ]
     },
     {
       "sourceKey": "5be21d61e6de0482ed20e138ddfbf686b365587caff686501fc698092700972a",
