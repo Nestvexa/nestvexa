@@ -1,13 +1,54 @@
 # Security, round 12
 
-Branch `r12-sec12`, from `main` `11ea7e6`, with local `main` `4de8c35` merged.
+Branch `r12-sec12`, from `main` `11ea7e6`, with local `main` `49a277d` merged.
 This is internal engineering work and an **internal self-assessment**. It is not
 an independent review, and no ASVS level is claimed. `security-review.json` was
 not created.
 
-## Security audit log (ASVS V16; part of SEC-002 and SEC-031)
+## Resume here
 
-**Implemented.**
+- **`r12-sec12`**: code and docs at `862e1ad`, followed only by this report
+  update. It holds the cryptographic inventory and security doc corrections. It
+  has **no audit log code** and no package source changes.
+- **`r12-sec12-later`** at `2ec753a`: the last commit with the whole audit log
+  (commits `67fbb08`, `fd25f71`, `c79bd95`, `8febd66` and `2e4ced7`). `d3ea765`
+  removed it from `r12-sec12`. **Do not merge `r12-sec12-later` as it is.**
+  Both branches share those commits, so after `r12-sec12` is merged, the
+  audit log changes would not come back.
+- **Results at `862e1ad` (06:53 to 07:05).** Passed: the package builds,
+  `crypto-inventory` (25 of 25), `realtime-hub`, `uploads-http`, `actions-http`,
+  `inertia-security`, `live-security`, `live-effects`, `live-stream`,
+  `kernel-transports`, `property-realtime-token`, `inertia-http`, `core-kernel`,
+  `boundaries`, `api-update` (0 changed), `eslint` and the docs check. These
+  regression results say **nothing** about the audit log, which is not in that
+  commit.
+- **Three steps failed at `862e1ad`:**
+  - `test-security-audit` (exit 1): the file is not on this branch.
+  - `test-live-store-contract` (exit 1, 0 tests ran):
+    `examples/data-cache/dist` was not built.
+  - `tsc-tests` (exit 2): 7 TS2307 errors, all for unbuilt `examples/*/dist`.
+    Neither this test nor the type check has been rerun with the examples built.
+- **Audit log results, before main was merged (later committed as `67fbb08`).**
+  The affected packages built. `kernel-transports` and `kernel-integration`
+  passed 12 of 12 each. `security-audit` passed 21 of 23. The two failures (one
+  per adapter) were a wrong expected code, corrected in `fd25f71` but not rerun.
+  They stopped the test before its secrecy check and its failing-sink response
+  check. **Nothing yet proves over HTTP that no secret, token, cookie or payload
+  reaches an event.**
+- `TaskStop` at about 06:18 reported the queued script as stopped, but its child
+  process kept running and the script ran at 06:52. That is why these results
+  exist.
+- **Next command**, after `r12-sec12` is merged, in this worktree:
+  `git switch -c r12-sec12-audit main && git revert d3ea765`. Build the affected
+  packages through `heavy.sh`, then run
+  `pnpm exec vitest run tests/security-audit.test.ts --testTimeout=120000`,
+  the regression files, `pnpm api:update` and the test type check with the
+  examples built. Merge only if they all pass.
+
+## Security audit log (not on this branch: `r12-sec12-later` only, unverified)
+
+**Written, but not fully tested.** The rest of this section describes
+`r12-sec12-later`.
 
 - `packages/core/src/security-audit.ts` adds `SecurityAuditLog`, which is off
   until the kernel registration sets `securityAudit: { sink, subjectKey?,
@@ -67,11 +108,10 @@ dynamic and `require` access, Web Crypto, third-party libraries and
 
 ## Ledger rows
 
-- **SEC-002: partly done.** V11 now has a tested inventory and V16 an opt-in
-  audit log. Both chapters stay Partial. **Remaining:** the requirement-level
+- **SEC-002: partly done.** V11 now has a tested inventory and stays Partial.
+  **Remaining:** the V16 audit log (see "Resume here"), and the requirement-level
   mapping of the 345 ASVS 5.0.0 requirements and its path-checking script. They
-  were not started as deliverables, so no file on the branch contains
-  unverified claims and there is no `r12-sec12-later` branch. Only the official
+  were not started as deliverables, so no mapping exists on either branch. Only the official
   CSV was downloaded, to the git-ignored `artifacts/` directory (SHA-256
   `6124dba176dc563f66363a11ae0c47f9b86b8a4a84c66a793670bd196ed86cd5`). Its text
   is CC BY-SA 4.0, so a committed mapping should hold only IDs, levels and our
@@ -81,10 +121,10 @@ dynamic and `require` access, Web Crypto, third-party libraries and
   adapter, islands and Alpine fuzzing gaps. **Remaining:** booting the React,
   Vue and Svelte browser clients against fuzzed payloads, and load evidence
   across replicas.
-- **SEC-031: partly done.** The threat model has the audit log boundary and its
-  residual risks. The design review no longer lists the closed slowloris and
-  fuzzing gaps, and the V11 and V16 rows in the ASVS traceability page are
-  current. **Remaining:** the requirement-level mapping (SEC-002).
+- **SEC-031: partly done.** The design review no longer lists the closed slowloris and
+  fuzzing gaps, and the V11 row in the ASVS traceability page is
+  current. **Remaining:** the audit log entries in the threat model (on
+  `r12-sec12-later`) and the requirement-level mapping (SEC-002).
 - **UPSTREAM-007: no change.** `docs/architecture/upstream-compatibility.md`
   already records the six cheat sheets and ASVS 5.0.0, so those audit notes are
   out of date. **Remaining:** the independent review (owner action).
