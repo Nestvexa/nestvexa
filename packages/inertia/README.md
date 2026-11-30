@@ -305,15 +305,6 @@ SSR is never invoked for `X-Inertia` visits.
 - Partial reloads evaluate only requested props; deferred and optional props
   are never evaluated on a full visit (tested with call counters).
 
-## Security audit
-
-`securityAudit` (for example `SecurityAuditLog` from `@nestvexa/core`) receives
-origin, CSRF, identity and page
-refusals, malformed protocol headers and unsafe redirect targets. The default is none. A throwing or rejecting hook never changes a
-response, and responses never say whose reference was presented. A custom hook
-gets the request and the raw identity, so it must hash and filter them itself.
-See the [security audit log](../../docs/guides/observability.md#security-audit-log).
-
 ## Status and limits
 
 Status: **Partial**. The protocol, props, validation, flash, redirects,

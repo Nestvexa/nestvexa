@@ -9,8 +9,6 @@ import type { UploadScanner } from './scanner.js';
 import { isUploadPolicyRegistry } from './policies.js';
 import type { UploadPolicyRegistry } from './policies.js';
 import { isFeatureRegistry, isKernelIdentitySource } from './kernel.js';
-import { isSecurityAuditHook } from './security-audit.js';
-import type { SecurityAuditHook } from './security-audit.js';
 import type {
   UploadFeatureRegistry,
   UploadKernelIdentitySource,
@@ -129,13 +127,6 @@ export interface UploadsHostOptions {
    * under `policyOwner` (default `uploads`).
    */
   readonly featureRegistry?: UploadFeatureRegistry;
-  /**
-   * Opt-in security audit hook (structural; for example `SecurityAuditLog`
-   * from @nestvexa/core). Uploads report refused requests, tokens and
-   * files with their closed error code and the operation name.
-   * Failures of the hook are ignored and never change a response.
-   */
-  readonly securityAudit?: SecurityAuditHook;
 }
 
 export interface ResolvedPurpose {
@@ -169,7 +160,6 @@ export interface ResolvedOptions {
   readonly policyOwner: string;
   readonly kernelIdentity: UploadKernelIdentitySource | undefined;
   readonly featureRegistry: UploadFeatureRegistry | undefined;
-  readonly securityAudit: SecurityAuditHook | undefined;
 }
 
 export const PURPOSE_PATTERN =
@@ -291,7 +281,6 @@ export function resolveOptions(options: UploadsHostOptions): ResolvedOptions {
     'policyOwner',
     'kernelIdentity',
     'featureRegistry',
-    'securityAudit',
     'endpoint',
     'global',
     'imports',
@@ -485,11 +474,6 @@ export function resolveOptions(options: UploadsHostOptions): ResolvedOptions {
       options.featureRegistry,
       isFeatureRegistry,
       'Uploads featureRegistry must implement registerFeature(feature)',
-    ),
-    securityAudit: structural(
-      options.securityAudit,
-      isSecurityAuditHook,
-      'Uploads securityAudit must implement report(event)',
     ),
   });
 }

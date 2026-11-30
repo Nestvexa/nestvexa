@@ -427,15 +427,6 @@ class filters on the group win; the actions envelope filter is the last resort.
   undo work; services must honor `AbortSignal` and own their transactions.
 - Logs never include inputs; the default logger records 5xx with request id.
 
-## Security audit
-
-`securityAudit` (for example `SecurityAuditLog` from `@nestvexa/core`) receives
-refused calls and job requests, and
-reused idempotency keys, with their closed reason. The default is none. A throwing or rejecting hook never changes a
-response, and responses never say whose reference was presented. A custom hook
-gets the request and the raw identity, so it must hash and filter them itself.
-See the [security audit log](../../docs/guides/observability.md#security-audit-log).
-
 ## Performance
 
 Admission rejects oversized input before parsing work: declared

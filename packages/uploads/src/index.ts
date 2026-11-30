@@ -100,7 +100,3 @@ export {
   type CircuitCall,
   type CircuitState,
 } from './circuit-breaker.js';
-export type {
-  SecurityAuditHook,
-  SecurityAuditHookEvent,
-} from './security-audit.js';

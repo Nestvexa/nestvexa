@@ -5,8 +5,6 @@ import type { ActionDescriptor, ActionGroupDefinition } from './metadata.js';
 import type { ActionIdentity } from './state.js';
 import type { ActionErrorCode } from './shared/protocol.js';
 import { isFeatureRegistry, isKernelIdentitySource } from './kernel.js';
-import { isSecurityAuditHook } from './security-audit.js';
-import type { SecurityAuditHook } from './security-audit.js';
 import type {
   ActionFeatureRegistry,
   ActionKernelIdentitySource,
@@ -154,13 +152,6 @@ export interface ActionsHostOptions {
    * capabilities under `policyOwner` (default `actions`).
    */
   readonly featureRegistry?: ActionFeatureRegistry;
-  /**
-   * Opt-in security audit hook (structural; for example `SecurityAuditLog`
-   * from @nestvexa/core). Actions report refused calls and job requests
-   * with their closed reason and the registered action name.
-   * Failures of the hook are ignored and never change a response.
-   */
-  readonly securityAudit?: SecurityAuditHook;
 }
 
 export type ActionsErrorEnvelopeMode = 'actions' | 'host';
@@ -196,7 +187,6 @@ export interface NormalizedActionsOptions {
   readonly policyOwner: string;
   readonly kernelIdentity: ActionKernelIdentitySource | undefined;
   readonly featureRegistry: ActionFeatureRegistry | undefined;
-  readonly securityAudit: SecurityAuditHook | undefined;
 }
 
 export const HOST_KEYS: ReadonlySet<string> = new Set([
@@ -217,7 +207,6 @@ export const HOST_KEYS: ReadonlySet<string> = new Set([
   'policyOwner',
   'kernelIdentity',
   'featureRegistry',
-  'securityAudit',
 ]);
 
 function hasMethods(value: unknown, names: readonly string[]): boolean {
@@ -415,9 +404,6 @@ export function normalizeHostOptions(
     throw new Error(
       'Actions featureRegistry must implement registerFeature(feature)',
     );
-  const securityAudit = options['securityAudit'];
-  if (securityAudit !== undefined && !isSecurityAuditHook(securityAudit))
-    throw new Error('Actions securityAudit must implement report(event)');
   return Object.freeze({
     origins: origins(options['origin']),
     resolveIdentity: options[
@@ -490,6 +476,5 @@ export function normalizeHostOptions(
     policyOwner: typeof policyOwner === 'string' ? policyOwner : 'actions',
     kernelIdentity,
     featureRegistry,
-    securityAudit,
   });
 }

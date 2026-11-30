@@ -4,11 +4,6 @@ import { parseChannel, RealtimeTokenError } from './token.js';
 import type { TokenSigner } from './token.js';
 import { kernelIdentityOf } from './kernel.js';
 import type { RealtimeKernelPrincipal } from './kernel.js';
-import { reportSecurityEvent } from './security-audit.js';
-import type {
-  SecurityAuditHook,
-  SecurityAuditHookEvent,
-} from './security-audit.js';
 import { channelKind, startSpan } from './instrumentation.js';
 import type {
   RealtimeInstrumentation,
@@ -101,23 +96,6 @@ export type RealtimeCloseReason =
 export interface HubHooks {
   /** A member joined or left `channel` on this hub (presence changed). */
   readonly onPresenceChange?: (channel: string) => void;
-  /** Receives refused subscriptions and connections closed by re-authorization. */
-  readonly securityAudit?: SecurityAuditHook;
-}
-/** Refusal codes that are security events; other codes are not reported. */
-const auditedCodes: ReadonlyMap<string, SecurityAuditHookEvent['type']> =
-  new Map([
-    ['IDENTITY_REQUIRED', 'authentication'],
-    ['CHANNEL_FORBIDDEN', 'authorization'],
-    ['PRESENCE_REJECTED', 'authorization'],
-    ['RATE_LIMITED', 'rate-limit'],
-    ['TOO_MANY_CONNECTIONS', 'rate-limit'],
-    ['TOO_MANY_CHANNELS', 'input'],
-  ]);
-/** What one subscription attempt learned, for the security audit hook only. */
-interface Attempt {
-  identity?: RealtimeIdentity;
-  foreign?: boolean;
 }
 export class RealtimeRejection extends Error {
   constructor(
@@ -133,9 +111,6 @@ interface Connection {
   readonly identity: RealtimeIdentity;
   readonly identityKey: string;
   readonly resolve: IdentityResolver;
-  /** The subscribing request, for the correlation ID of audit events. */
-  readonly request: object | undefined;
-  readonly transport: string;
   readonly channels: ReadonlySet<string>;
   readonly sink: RealtimeSink;
   readonly member: PresenceMember | undefined;
@@ -289,52 +264,11 @@ export class RealtimeHub {
     if (!kernel) throw new RealtimeRejection(401, 'IDENTITY_REQUIRED');
     return Object.freeze({ binding: identity.binding, ...kernel });
   }
-  /** Report to the security audit hook; never throws. */
-  #report(
-    event: Pick<SecurityAuditHookEvent, 'type' | 'code' | 'status'>,
-    transport: string,
-    identity: RealtimeIdentity | undefined,
-    request: object | undefined,
-  ): void {
-    reportSecurityEvent(this.hooks.securityAudit, {
-      ...event,
-      source: 'realtime',
-      target: transport,
-      ...(request === undefined ? {} : { request }),
-      ...(identity === undefined ? {} : { subject: identity.binding }),
-      ...(identity?.tenant === undefined ? {} : { tenant: identity.tenant }),
-    });
-  }
-  #refused(
-    error: unknown,
-    transport: string,
-    attempt: Attempt,
-    request: object | undefined,
-  ): void {
-    if (!(error instanceof RealtimeRejection)) return;
-    const { code, status } = error;
-    const type =
-      code !== 'INVALID_SUBSCRIPTION'
-        ? auditedCodes.get(code)
-        : attempt.foreign
-          ? 'identity-mismatch'
-          : status === 403
-            ? 'token'
-            : 'input';
-    if (type !== undefined)
-      this.#report(
-        { type, code, status },
-        transport,
-        attempt.identity,
-        request,
-      );
-  }
   /**
    * Verify tokens and current authorization, then attach a transport sink.
    * Traced as `nestvexa.realtime.subscribe` (rejections carry their code); an
    * accepted connection is a `nestvexa.realtime.connection` span ending with
-   * its close reason. `request` only supplies the correlation ID of
-   * security audit events.
+   * its close reason.
    */
   async connect(
     resolve: IdentityResolver,
@@ -342,7 +276,6 @@ export class RealtimeHub {
     sink: RealtimeSink,
     lastEventIds: ReadonlyMap<string, string> = new Map(),
     transport = 'custom',
-    request?: object,
   ): Promise<{ readonly channels: readonly string[]; close(): void }> {
     const span = startSpan(
       this.instrumentation,
@@ -352,7 +285,6 @@ export class RealtimeHub {
         'nestvexa.realtime.tokens': Array.isArray(tokens) ? tokens.length : 0,
       },
     );
-    const attempt: Attempt = {};
     try {
       const subscription = await this.#connect(
         resolve,
@@ -360,8 +292,6 @@ export class RealtimeHub {
         sink,
         lastEventIds,
         transport,
-        request,
-        attempt,
       );
       span.end('ok', {
         'nestvexa.realtime.channels': subscription.channels.length,
@@ -374,7 +304,6 @@ export class RealtimeHub {
           ? { status: error.status, 'nestvexa.error_code': error.code }
           : {},
       );
-      this.#refused(error, transport, attempt, request);
       throw error;
     }
   }
@@ -384,14 +313,11 @@ export class RealtimeHub {
     sink: RealtimeSink,
     lastEventIds: ReadonlyMap<string, string>,
     transport: string,
-    request: object | undefined,
-    attempt: Attempt,
   ): Promise<{ readonly channels: readonly string[]; close(): void }> {
     if (this.#closing) throw new RealtimeRejection(503, 'REALTIME_SHUTDOWN');
     if (!Array.isArray(tokens) || !tokens.length || tokens.length > 32)
       throw new RealtimeRejection(400, 'INVALID_SUBSCRIPTION');
     const identity = await this.#identity(resolve);
-    attempt.identity = identity;
     // Every attempt counts, including rejected tokens: bounds token guessing
     // and reconnect storms per identity.
     if (!this.#subscribes.take(key(identity.binding)))
@@ -404,7 +330,6 @@ export class RealtimeHub {
         for (const channel of claims.channels) channels.add(channel);
         expiresAt = Math.min(expiresAt, claims.expiresAt);
       } catch (error) {
-        attempt.foreign = error instanceof RealtimeTokenError && error.foreign;
         throw new RealtimeRejection(
           error instanceof RealtimeTokenError ? 403 : 400,
           'INVALID_SUBSCRIPTION',
@@ -439,8 +364,6 @@ export class RealtimeHub {
       identity,
       identityKey,
       resolve,
-      request,
-      transport,
       channels,
       sink,
       member,
@@ -598,7 +521,6 @@ export class RealtimeHub {
           allowed = false;
         }
         if (!allowed) {
-          this.#withdrawn(connection, 'authorization', 'CHANNEL_FORBIDDEN');
           this.#close(connection, 'forbidden');
           return false;
         }
@@ -655,40 +577,22 @@ export class RealtimeHub {
       this.#pump(connection);
     });
   }
-  /** Report that an open connection lost its identity or its channel. */
-  #withdrawn(
-    connection: Connection,
-    type: SecurityAuditHookEvent['type'],
-    code: string,
-  ): void {
-    if (connection.closed) return;
-    this.#report(
-      { type, code, status: type === 'authentication' ? 401 : 403 },
-      connection.transport,
-      connection.identity,
-      connection.request,
-    );
-  }
   async #revalidate(connection: Connection): Promise<void> {
     if (connection.closed) return;
     try {
       const identity = await this.#identity(connection.resolve);
       if (key(identity.binding) !== connection.identityKey) {
-        this.#withdrawn(connection, 'identity-mismatch', 'IDENTITY_CHANGED');
         this.#close(connection, 'revoked');
         return;
       }
       for (const channel of connection.channels) {
         if (!(await this.policy.authorizeChannel(identity, channel))) {
-          this.#withdrawn(connection, 'authorization', 'CHANNEL_FORBIDDEN');
           this.#close(connection, 'forbidden');
           return;
         }
         connection.authorized.set(channel, Date.now());
       }
-    } catch (error) {
-      if (error instanceof RealtimeRejection)
-        this.#withdrawn(connection, 'authentication', error.code);
+    } catch {
       this.#close(connection, 'revoked');
     }
   }

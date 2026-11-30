@@ -14,11 +14,7 @@ import {
   RESERVED_PROP_KEYS,
 } from './constants.js';
 import type { InertiaRootContext } from './document.js';
-import {
-  InertiaConfigurationError,
-  InertiaRedirectError,
-  InertiaRequestError,
-} from './errors.js';
+import { InertiaConfigurationError } from './errors.js';
 import { ssrErrorType, startSpan, traced } from './instrumentation.js';
 import { onceShared } from './options.js';
 import type { ResolvedApp, ResolvedOptions } from './options.js';
@@ -44,8 +40,6 @@ import {
   plainHeader,
 } from './request.js';
 import type { InertiaRequestInfo } from './request.js';
-import { reportSecurityEvent } from './security-audit.js';
-import type { SecurityAuditHookEvent } from './security-audit.js';
 import { PropsResolver, isPlainObject } from './resolver.js';
 import {
   InertiaBackResult,
@@ -89,8 +83,6 @@ interface RequestState {
   flash: Record<string, unknown>;
   clearHistory: boolean;
   encryptHistory: boolean | undefined;
-  /** Malformed headers are re-parsed on every read but reported once. */
-  malformed?: true;
 }
 
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
@@ -188,7 +180,10 @@ export class InertiaService {
       identity = undefined;
     }
     if (!identity)
-      return this.#refuse(request, 'authentication', 'IDENTITY_REQUIRED');
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'IDENTITY_REQUIRED',
+      });
     return identity;
   }
 
@@ -203,59 +198,12 @@ export class InertiaService {
     if (!policy || (typeof method === 'string' && safeMethods.has(method)))
       return;
     if (!policy.originAllowed(plainHeader(request, 'origin')))
-      this.#refuse(request, 'origin', 'ORIGIN_REJECTED');
-    if (!(await policy.verifyCsrf(request)))
-      this.#refuse(request, 'csrf', 'CSRF_REJECTED');
-  }
-
-  /** Report a refusal to the security audit hook; never throws. */
-  #report(
-    request: object,
-    type: SecurityAuditHookEvent['type'],
-    code: string,
-    status: number,
-    details: Pick<SecurityAuditHookEvent, 'target' | 'subject' | 'tenant'> = {},
-  ): void {
-    reportSecurityEvent(this.#options.securityAudit, {
-      type,
-      source: 'inertia',
-      code,
-      status,
-      request,
-      ...details,
-    });
-  }
-  /** Answer 403 with a closed code. */
-  #refuse(
-    request: object,
-    type: SecurityAuditHookEvent['type'],
-    code: string,
-    details?: Pick<SecurityAuditHookEvent, 'target' | 'subject' | 'tenant'>,
-  ): never {
-    this.#report(request, type, code, 403, details);
-    throw new ForbiddenException({ statusCode: 403, code });
-  }
-  #parsed<T>(request: object, state: RequestState, parse: () => T): T {
-    try {
-      return parse();
-    } catch (error) {
-      if (error instanceof InertiaRequestError && !state.malformed) {
-        state.malformed = true;
-        this.#report(request, 'input', 'MALFORMED_HEADER', 400);
-      }
-      throw error;
-    }
-  }
-  #redirectTarget(request: object, url: string): string {
-    try {
-      return assertSafeRedirect(url, {
-        allowedOrigins: this.#options.allowedOrigins,
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'ORIGIN_REJECTED',
       });
-    } catch (error) {
-      if (error instanceof InertiaRedirectError)
-        this.#report(request, 'input', 'UNSAFE_REDIRECT', 400);
-      throw error;
-    }
+    if (!(await policy.verifyCsrf(request)))
+      throw new ForbiddenException({ statusCode: 403, code: 'CSRF_REJECTED' });
   }
 
   #state(request: object): RequestState {
@@ -284,9 +232,7 @@ export class InertiaService {
   /** Parsed and validated Inertia headers (throws `InertiaRequestError` → 400). */
   requestInfo(request: object): InertiaRequestInfo {
     const state = this.#state(request);
-    state.info ??= this.#parsed(request, state, () =>
-      parseInertiaRequest(request, this.#options.limits),
-    );
+    state.info ??= parseInertiaRequest(request, this.#options.limits);
     return state.info;
   }
 
@@ -302,8 +248,9 @@ export class InertiaService {
   /** Parsed Precognition headers (throws `InertiaRequestError` → 400 when malformed). */
   precognition(request: object): PrecognitionRequestInfo {
     const state = this.#state(request);
-    state.precognition ??= this.#parsed(request, state, () =>
-      parsePrecognitionRequest(request, this.#options.limits),
+    state.precognition ??= parsePrecognitionRequest(
+      request,
+      this.#options.limits,
     );
     return state.precognition;
   }
@@ -667,13 +614,7 @@ export class InertiaService {
       this.#policy &&
       !(await this.#policy.authorize(identity, component, request))
     )
-      this.#refuse(request, 'authorization', 'PAGE_FORBIDDEN', {
-        target: component,
-        ...(identity.principal === undefined
-          ? {}
-          : { subject: identity.principal.id }),
-        ...(identity.tenant === undefined ? {} : { tenant: identity.tenant }),
-      });
+      throw new ForbiddenException({ statusCode: 403, code: 'PAGE_FORBIDDEN' });
     const version = await this.version(request, app.key);
     const shared = this.#options.share
       ? assertProps(await this.#options.share(request), 'Shared props')
@@ -905,7 +846,9 @@ export class InertiaService {
   }
 
   #locationReply(request: object, url: string): InertiaHttpReply {
-    const target = this.#redirectTarget(request, url);
+    const target = assertSafeRedirect(url, {
+      allowedOrigins: this.#options.allowedOrigins,
+    });
     if (this.requestInfo(request).inertia)
       return {
         status: 409,
@@ -927,7 +870,9 @@ export class InertiaService {
     url: string,
     options: InertiaRedirectOptions,
   ): InertiaHttpReply {
-    const target = this.#redirectTarget(request, url);
+    const target = assertSafeRedirect(url, {
+      allowedOrigins: this.#options.allowedOrigins,
+    });
     const info = this.requestInfo(request);
     if (options.status !== undefined && !redirectStatuses.has(options.status))
       throw new InertiaConfigurationError(

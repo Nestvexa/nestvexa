@@ -134,26 +134,12 @@ interface Entry {
   readonly bindingHash: Buffer;
   busy: boolean;
 }
-/** Failures caused by another identity's snapshot; never visible on the error. */
-const foreignFailures = new WeakSet<object>();
-/**
- * The single indistinguishable failure for unknown, expired or foreign state.
- * `foreign` (the token exists but belongs to another binding) only reaches
- * the security audit log; the error and the response stay identical.
- */
-export function liveStateUnavailable(foreign = false): never {
-  const error = new LiveProtocolError(
+/** The single indistinguishable failure for unknown, expired or foreign state. */
+export function liveStateUnavailable(): never {
+  throw new LiveProtocolError(
     'INVALID_SNAPSHOT',
     410,
     'Live state is unavailable; reload the page',
-  );
-  if (foreign) foreignFailures.add(error);
-  throw error;
-}
-/** Whether a store refused a snapshot of another identity (audit only). */
-export function isForeignStateFailure(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && foreignFailures.has(error)
   );
 }
 /** SHA-256 of a validated identity binding (1–4096 bytes). */
@@ -261,7 +247,7 @@ export class MemoryLiveStore implements LiveStateStore {
       this.#entries.delete(token);
       liveStateUnavailable();
     }
-    if (!timingSafeEqual(hashed, entry.bindingHash)) liveStateUnavailable(true);
+    if (!timingSafeEqual(hashed, entry.bindingHash)) liveStateUnavailable();
     return entry;
   }
   create(

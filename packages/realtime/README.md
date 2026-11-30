@@ -176,16 +176,6 @@ identically). `revoke(binding)` takes the binding the hub sees
 (`NestvexaRegistry`) receives feature `realtime` with the `broker`, `websocket`,
 `sse`, `polling`, `presence` and `kernel-identity` capabilities.
 
-## Security audit
-
-`securityAudit` (for example `SecurityAuditLog` from `@nestvexa/core`) receives
-refused upgrades, subscriptions,
-publishes and presence reads, and connections closed because they lost their
-identity or channel. The default is none. A throwing or rejecting hook never changes a
-response, and responses never say whose reference was presented. A custom hook
-gets the request and the raw identity, so it must hash and filter them itself.
-See the [security audit log](../../docs/guides/observability.md#security-audit-log).
-
 ## Performance
 
 Connections are bounded (`maxConnections` 1000, `maxConnectionsPerIdentity` 8),

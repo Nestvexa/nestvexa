@@ -463,7 +463,7 @@ export class RedisLiveStore implements LiveStateStore, LiveActionCoordination {
       !timingSafeEqual(decoded.binding, hashed) ||
       decoded.tenant !== space.tenant
     )
-      liveStateUnavailable(true);
+      liveStateUnavailable();
     return decoded.snapshot;
   }
   async #read(

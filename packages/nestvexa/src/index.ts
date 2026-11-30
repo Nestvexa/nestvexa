@@ -6,7 +6,6 @@ import {
   NestvexaConfigService,
   NestvexaRegistry,
   RequestContextFactory,
-  SecurityAuditLog,
   SecurityPolicyRegistry,
 } from '@nestvexa/core';
 import type {
@@ -54,7 +53,6 @@ export type NestvexaLivePolicies = Omit<
   | 'requestContext'
   | 'kernelIdentity'
   | 'featureRegistry'
-  | 'securityAudit'
 >;
 /** Route structure is available synchronously, even when host policy configuration is async. */
 export interface NestvexaLiveOptions<
@@ -142,7 +140,6 @@ function integrated<Dependencies extends unknown[]>(
       SecurityPolicyRegistry,
       RequestContextFactory,
       NestvexaRegistry,
-      SecurityAuditLog,
       ...Dependencies,
     ]
   >({
@@ -157,7 +154,6 @@ function integrated<Dependencies extends unknown[]>(
       SecurityPolicyRegistry,
       RequestContextFactory,
       NestvexaRegistry,
-      SecurityAuditLog,
       ...(live.inject ?? []),
     ],
     useFactory: async (
@@ -167,7 +163,6 @@ function integrated<Dependencies extends unknown[]>(
       security,
       context,
       registry,
-      audit,
       ...dependencies
     ) => {
       if (!config.value.live.enabled)
@@ -214,8 +209,6 @@ function integrated<Dependencies extends unknown[]>(
         requestContext: context,
         // Live lists its components and capabilities in the kernel registry.
         featureRegistry: registry,
-        // A no-op unless the kernel registration sets `securityAudit`.
-        securityAudit: audit,
         ...(kernelIdentity ? { kernelIdentity: context } : {}),
         renderer: engine,
       };

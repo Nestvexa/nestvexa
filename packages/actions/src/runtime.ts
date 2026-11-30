@@ -28,8 +28,6 @@ import type {
 } from './options.js';
 import { ActionsApplicationRegistry } from './registration.js';
 import { kernelIdentityOf } from './kernel.js';
-import { reportSecurityEvent } from './security-audit.js';
-import type { SecurityAuditHookEvent } from './security-audit.js';
 import {
   actionPolicyEnforcer,
   actionReference,
@@ -68,27 +66,6 @@ import type {
   ActionSuccessEnvelope,
   JsonValue,
 } from './shared/protocol.js';
-
-/** Admission reasons that are security events; other reasons are not reported. */
-const auditedReasons: ReadonlyMap<string, SecurityAuditHookEvent['type']> =
-  new Map([
-    ['ORIGIN', 'origin'],
-    ['CSRF', 'csrf'],
-    ['IDENTITY_REQUIRED', 'authentication'],
-    ['IDENTITY_MISMATCH', 'identity-mismatch'],
-    ['POLICY', 'authorization'],
-    ['ADMISSION_REQUIRED', 'authorization'],
-    ['RATE_LIMIT', 'rate-limit'],
-    ['JOB_NOT_FOUND', 'token'],
-    ['BODY_SHAPE', 'input'],
-    ['BODY_SIZE', 'input'],
-    ['JSON_DEPTH', 'input'],
-    ['JSON_NODES', 'input'],
-    ['FORBIDDEN_KEY', 'input'],
-    ['UNKNOWN_FIELD', 'input'],
-    ['UNEXPECTED_INPUT', 'input'],
-    ['IDEMPOTENCY_MISMATCH', 'input'],
-  ]);
 
 /** Per-request tracing/logging state; ended exactly once with the final status. */
 interface Observation {
@@ -303,54 +280,7 @@ export class ActionsRuntime
     this.adapterHost.httpAdapter.setHeader(response, name, value);
   }
 
-  /** Last identity resolved for a request, for the security audit hook only. */
-  readonly #audited = new WeakMap<object, ActionIdentity>();
-
-  /** Report a refused admission to the security audit hook; never throws. */
-  #refused(
-    request: object,
-    descriptor: ActionDescriptor,
-    reason: string | undefined,
-    status: number,
-  ): void {
-    const hook = this.options.securityAudit;
-    const type = reason === undefined ? undefined : auditedReasons.get(reason);
-    if (!hook || reason === undefined || type === undefined) return;
-    const identity = this.#audited.get(request);
-    reportSecurityEvent(hook, {
-      type,
-      source: 'actions',
-      code: reason,
-      status,
-      target: `${descriptor.group}/${actionReference(descriptor)}`,
-      request,
-      // The ID the response and the action log carry.
-      requestId: requestIdFor(request),
-      ...(identity === undefined ? {} : { subject: identity.subject }),
-      ...(identity?.tenant === undefined ? {} : { tenant: identity.tenant }),
-    });
-  }
-  async #auditedCall<T>(
-    request: object,
-    descriptor: ActionDescriptor,
-    work: () => Promise<T>,
-  ): Promise<T> {
-    try {
-      return await work();
-    } catch (error) {
-      if (error instanceof ActionError)
-        this.#refused(request, descriptor, error.reason, error.getStatus());
-      throw error;
-    }
-  }
-
   async #identity(request: object): Promise<ActionIdentity> {
-    const identity = await this.#resolveIdentity(request);
-    if (this.options.securityAudit) this.#audited.set(request, identity);
-    return identity;
-  }
-
-  async #resolveIdentity(request: object): Promise<ActionIdentity> {
     const resolved: unknown = await this.options.resolveIdentity(request);
     if (resolved === null || resolved === undefined)
       reject('UNAUTHENTICATED', 'IDENTITY_REQUIRED');
@@ -423,18 +353,6 @@ export class ActionsRuntime
     action: ActionDefinition,
   ): Promise<void> {
     const descriptor = this.descriptor(action);
-    await this.#auditedCall(request, descriptor, () =>
-      this.#admit(request, response, group, action, descriptor),
-    );
-  }
-
-  async #admit(
-    request: object,
-    response: unknown,
-    group: ActionGroupDefinition,
-    action: ActionDefinition,
-    descriptor: ActionDescriptor,
-  ): Promise<void> {
     this.#observe(request, response, descriptor);
     const { requestId, identity, input } = await this.#gate(
       request,
@@ -771,17 +689,6 @@ export class ActionsRuntime
     operation: 'status' | 'cancel',
   ): Promise<ActionSuccessEnvelope> {
     const descriptor = JOB_DESCRIPTORS[operation];
-    return this.#auditedCall(request, descriptor, () =>
-      this.#job(request, response, operation, descriptor),
-    );
-  }
-
-  async #job(
-    request: object,
-    response: unknown,
-    operation: 'status' | 'cancel',
-    descriptor: ActionDescriptor,
-  ): Promise<ActionSuccessEnvelope> {
     this.#observe(request, response, descriptor);
     const { requestId, identity, input } = await this.#gate(
       request,
@@ -1023,10 +930,8 @@ export class ActionsRuntime
         }
         if (begun.status === 'in-progress')
           reject('CONFLICT', 'IDEMPOTENCY_IN_PROGRESS');
-        if (begun.status === 'mismatch') {
-          this.#refused(request, context.action, 'IDEMPOTENCY_MISMATCH', 409);
+        if (begun.status === 'mismatch')
           reject('CONFLICT', 'IDEMPOTENCY_MISMATCH');
-        }
         if (begun.status === 'full')
           reject('RATE_LIMITED', 'IDEMPOTENCY_CAPACITY');
         pendingKey = key;

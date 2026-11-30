@@ -54,18 +54,6 @@ export {
   type SecurityPolicyReport,
 } from './security.js';
 export {
-  NESTVEXA_SECURITY_AUDIT_OPTIONS,
-  SECURITY_AUDIT_SCHEMA,
-  SECURITY_EVENT_TYPES,
-  SecurityAuditLog,
-  type SecurityAuditEvent,
-  type SecurityAuditOptions,
-  type SecurityAuditReport,
-  type SecurityAuditSink,
-  type SecurityAuditStats,
-  type SecurityEventType,
-} from './security-audit.js';
-export {
   DiagnosticsRegistry,
   NESTVEXA_DIAGNOSTICS_OPTIONS,
   type DiagnosticAttributes,
