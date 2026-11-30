@@ -4639,16 +4639,11 @@
         "examples/starter-hbs/views/layouts/main.hbs"
       ],
       "securityNotes": "Adapters escape by default, render only SafeHtml unescaped, confine templates and includes to the configured root (real-path checks) and are covered by tests/security.test.ts and per-engine tests.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check",
-          "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No example app uses precompiled Handlebars views; the files cited as examples are only templates. Add an example with a production build and startup."
+      ]
     },
     {
       "sourceKey": "7610ef559d3cbfe3e921eccfe1a5610c2fcd6594485b1db36e3bfa1280bc45a9",
@@ -5815,22 +5810,12 @@
         "examples/starter-live/src/team-board.ts"
       ],
       "securityNotes": "lazy/lazy:'visible' defer rendering to an authorized $sync; requests are isolated per component by design (no cross-component batch endpoint that could bypass per-route guards).",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check (install, format, lint, typecheck, test, coverage, size, test:e2e; pack step failed only on Git Bash tar)",
-          "exitCode": 0,
-          "executedAt": "2026-11-01T18:17:43.593Z",
-          "report": "docs/implementation/phase4-checkpoint-verification-2026-11-01.json"
-        },
-        {
-          "command": "pnpm test:pack (PowerShell)",
-          "exitCode": 0,
-          "executedAt": "2026-11-01T20:41:52.309Z",
-          "report": "docs/implementation/pack-consumers-2026-11-01.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "OWNER: the row asks for @Isolate or an equivalent option, and neither exists. ADR 0035 leaves isolation out on purpose. Decide whether that is acceptable; if not, implement the option with tests.",
+        "Check the assertions for visible loading before marking this Done."
+      ]
     },
     {
       "sourceKey": "1d6eecb4693ae72164f7261dcd765d8ab8be28c6370fd0c30448b7a65d2d85ed",
