@@ -33,7 +33,11 @@ configuration option.
 Nestvexa transmits no telemetry. The packages' only outbound connections go to
 targets the host configures for application work: the Inertia SSR server, an
 S3-compatible store, a ClamAV daemon and Redis. The browser client talks only to
-the endpoints in server-rendered markup. This inventory is enforced by a test
+the endpoints in server-rendered markup. In development, a page that opts in to
+`devtoolsReporter()` also posts bounded timing batches to the development panel
+on its own origin: only a same-origin path is accepted, redirects are refused,
+and the panel endpoint does not exist in production. This inventory is enforced
+by a test
 that fails when a new network primitive appears in any package source
 ([`tests/ssrf.test.ts`](../../tests/ssrf.test.ts), "outbound network surface").
 

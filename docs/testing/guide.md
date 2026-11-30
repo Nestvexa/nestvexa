@@ -230,8 +230,8 @@ accessibility checks are listed in the
 [accessibility checklist](accessibility-checklist.md).
 
 Where each runs: `ci.yml` runs format, typecheck, lint, `pnpm test`, coverage,
-size, e2e, pack and docs on every push; `services.yml` runs `pnpm test:services`
-against a Redis service container on every push; `nightly.yml` runs the e2e
+size, e2e, pack and docs on every push to `main` and every pull request; `services.yml` runs `pnpm test:services`
+against a Redis service container on the same events; `nightly.yml` runs the e2e
 suite per browser, `pnpm test:property` with 10x runs and browser fuzzing in
 Chromium, Firefox and WebKit, `pnpm test:security`, `pnpm test:mutation` and
 a 10-minute `pnpm load` soak. The [test matrix](../contributing/test-matrix.md)
