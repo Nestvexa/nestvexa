@@ -1182,7 +1182,6 @@ function useAction(method, options) {
         : {}),
       onSuccess: (data, input) => latest.current?.onSuccess?.(data, input),
       onError: (error, input) => latest.current?.onError?.(error, input),
-      onConflict: (error, input, current) => latest.current?.onConflict?.(error, input, current),
     }),
   );
   const state = useSyncExternalStore(controller.listen, controller.getSnapshot, controller.getSnapshot);

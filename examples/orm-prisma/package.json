@@ -12,7 +12,6 @@
     "@nestjs/core": "12.2.0",
     "@nestjs/platform-express": "12.2.0",
     "@nestvexa/actions": "workspace:*",
-    "@nestvexa/observability": "workspace:*",
     "@prisma/adapter-libsql": "7.10.1",
     "@prisma/client": "7.10.1",
     "express-session": "1.19.0",

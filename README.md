@@ -408,7 +408,6 @@ pnpm --filter @nestvexa/example-data-cache start        # http://127.0.0.1:4000 
 pnpm --filter @nestvexa/example-orm-prisma start        # http://127.0.0.1:4020 Prisma (SQLite via libSQL)
 pnpm --filter @nestvexa/example-orm-typeorm start       # http://127.0.0.1:4021 TypeORM (sql.js)
 pnpm --filter @nestvexa/example-orm-drizzle start       # http://127.0.0.1:4022 Drizzle (libSQL)
-pnpm --filter @nestvexa/example-extension-app start     # http://127.0.0.1:3127 an extension added by nestvexa add plugin
 pnpm --filter @nestvexa/example-auth-passport start     # http://127.0.0.1:4023 Passport auth starter
 pnpm --filter @nestvexa/example-views-tour start        # http://127.0.0.1:4100 view namespaces, themes, error pages
 pnpm --filter @nestvexa/example-devtools-tracing start  # http://127.0.0.1:4340 devtools panel, browser trace context, OpenTelemetry

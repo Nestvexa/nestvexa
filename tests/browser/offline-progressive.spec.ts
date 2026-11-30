@@ -212,97 +212,6 @@ test('signing out clears drafts and snapshots before the request leaves', async 
   expect(await draftKeys(page)).toHaveLength(0);
 });
 
-test('a note saved offline is sent once when the connection is back', async ({
-  page,
-  context,
-}) => {
-  const errors = await open(page);
-  const sends: { key: string; replayed: boolean }[] = [];
-  let loseResponse = true;
-  await page.route('**/notes', async (route) => {
-    const key = (await route.request().headerValue('idempotency-key')) ?? '';
-    const response = await route.fetch();
-    sends.push({
-      key,
-      replayed: response.headers()['x-nestvexa-offline-replayed'] === '1',
-    });
-    if (loseResponse) {
-      // The server saved the note, but the browser never hears back.
-      loseResponse = false;
-      await route.abort('failed');
-    } else await route.fulfill({ response });
-  });
-  const status = page.locator('#note-queue-status');
-
-  await context.setOffline(true);
-  await page.getByLabel('Quick note').fill('Call the landlord');
-  await page.getByRole('button', { name: 'Save note' }).click();
-  await expect(status).toHaveText('1 note is waiting to be sent.');
-  await expect(page.locator('#note-queue li')).toContainText('Save note');
-  await expect(page.getByLabel('Quick note')).toHaveValue('');
-  await expect(page.locator('#notes-list')).toHaveCount(0);
-  // The queue stores the note, never the CSRF token.
-  const csrf = await page
-    .locator('meta[name="nestvexa-csrf"]')
-    .getAttribute('content');
-  expect(csrf).toMatch(/^[A-Za-z0-9_-]{32,}$/);
-  const saved = await page.evaluate(() =>
-    Object.keys(localStorage)
-      .filter((key) => key.startsWith('nv-queue:'))
-      .map((key) => localStorage.getItem(key) ?? ''),
-  );
-  expect(saved).toHaveLength(1);
-  expect(saved[0]).toContain('Call the landlord');
-  expect(saved[0]).not.toContain(csrf ?? 'missing');
-
-  await context.setOffline(false);
-  // Not every engine fires `online` for an emulated network change.
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(status).toHaveText('All notes were sent.');
-  await expect(page.locator('#note-queue li')).toHaveCount(0);
-  // The retry reused the request ID and got the stored result: one note.
-  const answered = sends.filter((send) => send.key !== '');
-  expect(answered.length).toBeGreaterThanOrEqual(2);
-  expect(new Set(answered.map((send) => send.key)).size).toBe(1);
-  expect(answered[0]?.replayed).toBe(false);
-  expect(answered.at(-1)?.replayed).toBe(true);
-  await expect(page.locator('#notes-list li')).toHaveText([
-    'Call the landlord',
-  ]);
-  await page.reload();
-  await expect(page.locator('#notes-list li')).toHaveCount(1);
-  expect(errors).toEqual([]);
-});
-
-test('queued sends need the CSRF token, an allowed route and the same identity', async ({
-  page,
-}) => {
-  await open(page);
-  const meta = (name: string) =>
-    page.locator(`meta[name="${name}"]`).getAttribute('content');
-  const csrf = (await meta('nestvexa-csrf')) ?? '';
-  const scope = (await meta('nv-draft-scope')) ?? '';
-  const send = (headers: Record<string, string>) =>
-    page.request.post(base + '/notes', {
-      form: { text: 'Forged' },
-      headers: { 'idempotency-key': 'abcdefghijklmnopqrst', ...headers },
-      maxRedirects: 0,
-    });
-  expect((await send({ 'x-nestvexa-offline-scope': scope })).status()).toBe(
-    403,
-  );
-  const foreign = await send({
-    'x-nestvexa-csrf': csrf,
-    'x-nestvexa-offline-scope': 'A'.repeat(32),
-  });
-  expect(foreign.status()).toBe(403);
-  expect(await foreign.json()).toEqual({
-    error: { code: 'OFFLINE_SCOPE_MISMATCH' },
-  });
-  await page.reload();
-  await expect(page.locator('#notes-empty')).toBeVisible();
-});
-
 test('a forged sign-out without the CSRF token is refused', async ({
   page,
 }) => {
@@ -355,15 +264,6 @@ test.describe('without JavaScript', () => {
     // A reload does not resubmit: the POST was answered with 303.
     await page.reload();
     await expect(page.locator('#recent-list li')).toHaveCount(1);
-
-    // The queued form is an ordinary form without JavaScript.
-    await page.getByLabel('Quick note').fill('Water the plants');
-    await page.getByRole('button', { name: 'Save note' }).click();
-    await expect(page).toHaveURL(base + '/');
-    await expect(page.locator('#flash')).toContainText('Note saved.');
-    await expect(page.locator('#notes-list li')).toHaveText([
-      'Water the plants',
-    ]);
   });
 });
 

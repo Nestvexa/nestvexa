@@ -29,13 +29,6 @@ situations:
     in session storage; "Refresh tickets" calls `loadRegion`, and when the fetch
     fails because the network is down it shows an inert, labelled copy with its
     save time. HTTP errors never fall back to the copy.
-  - **Quick notes wait offline.** `notes.save` is the one operation in the
-    server's `offlineActionAllowlist` (`src/notes.ts`). A note saved offline
-    waits on the device, shown with its status and a Discard button, and is
-    sent when the connection is back. `POST /notes` checks the origin and CSRF
-    token, then runs through `createOfflineReplayGuard`, so a retry with the
-    same request ID saves the note once. Without JavaScript the same form posts
-    normally and gets a `303`.
   - **Sign out clears this device.** The sign-out form carries
     `data-nv-logout`, which clears every draft and snapshot synchronously on
     submit and tells other tabs. The response also sends
@@ -59,9 +52,7 @@ online, reload and submit again; or disable JavaScript and use the same form.
 runs in Chromium, Firefox and WebKit against the example (root suite port
 **3122**): draft restore after reload without the email or CSRF token, an
 offline submit that is never resent after reconnecting (requests are counted
-before and after the reload), a note saved offline whose first response is
-lost and which is still saved once, queued sends refused without the CSRF token
-or with another identity's scope, the labelled inert snapshot while offline, sign
+before and after the reload), the labelled inert snapshot while offline, sign
 out clearing drafts and snapshots before the request is sent, a forged sign-out
 refused with `403`, the full no-JavaScript validation and post/redirect/get
 flow, and axe scans with and without validation errors.
@@ -77,13 +68,9 @@ flow, and axe scans with and without validation errors.
   stable secret of at least 32 bytes from its secret store.
 - Snapshots are sanitized when stored and again when restored, carry no Live
   snapshot, CSRF token or form target, and expire with the tab.
-- Only `notes.save` can be queued (see the
-  [offline guide](../../docs/guides/offline.md), section 8); ticket submits
-  never are. A queued note is stored in `localStorage` without the CSRF token,
-  which is read from the page when the note is sent. Signing out deletes queued
-  notes.
-- The replay guard's store is in process memory. With several replicas, pass a
-  shared `OfflineReplayStore`.
+- This example does not use the opt-in offline action queue (see the
+  [offline guide](../../docs/guides/offline.md), section 8). Submits are
+  explicit user actions validated by the server like any other request.
 - Sessions are an in-memory guest demonstration. Production needs real
   authentication, a persistent session store and HTTPS-only cookies.
 

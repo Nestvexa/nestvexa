@@ -11,7 +11,6 @@
     "@nestjs/core": "12.2.0",
     "@nestjs/platform-express": "12.2.0",
     "@nestvexa/actions": "workspace:*",
-    "@nestvexa/observability": "workspace:*",
     "express-session": "1.19.0",
     "nestvexa": "workspace:*",
     "reflect-metadata": "0.2.2",

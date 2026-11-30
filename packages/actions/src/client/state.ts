@@ -24,12 +24,6 @@ export interface ActionState<Output, Field extends string = string> {
   readonly error: ActionFailure<Field> | undefined;
   /** True while `data` holds an optimistic value awaiting the server. */
   readonly optimistic: boolean;
-  /**
-   * True when the last call failed because the server refused it with 409
-   * `CONFLICT` (`status` is still `error`). `error.reason` tells application
-   * conflicts from protocol ones such as `IDEMPOTENCY_IN_PROGRESS`.
-   */
-  readonly conflict: boolean;
 }
 
 /** Computes the value shown while a call is pending; rolled back on failure. */
@@ -53,15 +47,6 @@ export interface ActionControllerOptions<M extends AnyActionMethod> {
   readonly onError?: (
     error: ActionFailure<ActionFieldOf<M>>,
     input: Parameters<M>[0],
-  ) => void;
-  /**
-   * Called after `onError` for a 409 conflict. `current` is the data restored
-   * by the rollback: reload or merge against the server's state from here.
-   */
-  readonly onConflict?: (
-    error: ActionFailure<ActionFieldOf<M>>,
-    input: Parameters<M>[0],
-    current: ActionOutputOf<M> | undefined,
   ) => void;
 }
 
@@ -102,11 +87,6 @@ export interface ActionRefBinding<M extends AnyActionMethod> extends Pick<
 
 const MAX_LISTENERS = 256;
 
-/** A cancelled job also has code `CONFLICT`, but its status is 200. */
-function isConflict(error: ActionFailure): boolean {
-  return error.code === 'CONFLICT' && error.status === 409;
-}
-
 export function createActionController<M extends AnyActionMethod>(
   method: M,
   options: ActionControllerOptions<M> = {},
@@ -121,20 +101,13 @@ export function createActionController<M extends AnyActionMethod>(
     data: options.initialData,
     error: undefined,
     optimistic: false,
-    conflict: false,
   });
   const listeners = new Set<() => void>();
   let generation = 0;
   let running: AbortController | undefined;
 
-  const set = (
-    next: Omit<ActionState<Output, Field>, 'pending' | 'conflict'>,
-  ) => {
-    state = Object.freeze({
-      ...next,
-      pending: next.status === 'pending',
-      conflict: next.error !== undefined && isConflict(next.error),
-    });
+  const set = (next: Omit<ActionState<Output, Field>, 'pending'>) => {
+    state = Object.freeze({ ...next, pending: next.status === 'pending' });
     for (const listener of [...listeners]) {
       try {
         listener();
@@ -207,8 +180,6 @@ export function createActionController<M extends AnyActionMethod>(
         optimistic: false,
       });
       options.onError?.(result.error, input);
-      if (isConflict(result.error))
-        options.onConflict?.(result.error, input, before);
     }
     return result;
   }

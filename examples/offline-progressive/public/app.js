@@ -4,9 +4,7 @@
 // /_nestvexa/boot.js independently.
 import {
   attachOfflineDrafts,
-  attachOfflineQueue,
   createDraftStore,
-  createOfflineQueue,
   createSnapshotCache,
   listenForLogout,
   loadRegion,
@@ -24,20 +22,6 @@ if (scope) {
   const region = document.getElementById('recent-tickets');
   const refresh = document.getElementById('recent-refresh');
   const source = document.getElementById('recent-source');
-  // Only notes.save is queued: the server lists it in the page's allowlist.
-  const queue = createOfflineQueue({ scope });
-  attachOfflineQueue(document, { queue });
-  const noteForm = document.getElementById('note-form');
-  const notes = document.getElementById('notes');
-  queue.subscribe((event) => {
-    if (event.type === 'queued') noteForm?.reset();
-    if (event.type === 'sent' && notes)
-      void loadRegion(notes, '/notes/recent', {
-        cache,
-        key: 'notes',
-        label: 'Saved notes',
-      });
-  });
   const messages = {
     network: 'Tickets are up to date.',
     cache: 'You are offline. Showing a read-only copy saved on this device.',

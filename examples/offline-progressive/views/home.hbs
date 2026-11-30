@@ -21,31 +21,3 @@
   </div>
   <button type="button" id="recent-refresh">Refresh tickets</button>
 </section>
-<section aria-labelledby="notes-heading">
-  <h2 id="notes-heading">Quick notes</h2>
-  <p>
-    Notes you save while offline wait on this device and are sent when the
-    connection is back.
-  </p>
-  <form id="note-form" method="post" action="/notes" data-nv-queue="notes.save">
-    <input type="hidden" name="_csrf" value="{{csrf}}" />
-    <label for="note-text">Quick note</label>
-    <input id="note-text" name="text" required maxlength="200" />
-    <button type="submit">Save note</button>
-  </form>
-  <p
-    id="note-queue-status"
-    role="status"
-    data-nv-queue-status
-    data-nv-queue-message-pending="{count} notes are waiting to be sent."
-    data-nv-queue-message-pending-one="1 note is waiting to be sent."
-    data-nv-queue-message-sent="All notes were sent."
-    data-nv-queue-message-failed="A note could not be sent. Try again or discard it."
-  ></p>
-  <ul
-    id="note-queue"
-    aria-label="Notes waiting to be sent"
-    data-nv-queue-list
-  ></ul>
-  <div id="notes" aria-label="Saved notes" role="group">{{notes}}</div>
-</section>

@@ -2,7 +2,6 @@ import { Inject, Injectable, Module } from '@nestjs/common';
 import type { DynamicModule, OnModuleDestroy } from '@nestjs/common';
 import { createClient } from '@libsql/client';
 import type { Client } from '@libsql/client';
-import type { QueryBudget } from '@nestvexa/observability';
 import { count, desc } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/libsql';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -70,10 +69,7 @@ function toNote(row: typeof notes.$inferSelect): Note {
 @Module({})
 export class DatabaseModule {
   /** Opens the database file and applies pending migrations before the app starts. */
-  static forRoot(options: {
-    file: string;
-    queries?: QueryBudget;
-  }): DynamicModule {
+  static forRoot(options: { file: string }): DynamicModule {
     return {
       module: DatabaseModule,
       providers: [
@@ -83,13 +79,7 @@ export class DatabaseModule {
             const client = createClient({
               url: pathToFileURL(options.file).href,
             });
-            const { queries } = options;
-            const db = drizzle(client, {
-              schema,
-              ...(queries
-                ? { logger: { logQuery: (sql) => queries.record(sql) } }
-                : {}),
-            });
+            const db = drizzle(client, { schema });
             await migrate(db, { migrationsFolder });
             return { client, db };
           },

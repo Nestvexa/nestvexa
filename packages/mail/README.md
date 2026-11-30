@@ -225,7 +225,8 @@ module, all listed transports and the notification bridge work and are tested
   rejection, unreachable server, greeting timeout, header injection:
   `tests/mail-smtp.test.ts`). `nestMailerTransport` is still tested only
   against a structural `sendMail` stand-in, not a real `@nestjs-modules/mailer`
-  `MailerService`. No TLS or SMTP authentication path is tested.
+  `MailerService`. TLS and SMTP AUTH are tested in
+  `tests/mail-smtp-tls.test.ts`.
 
 ## Testing
 

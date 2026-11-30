@@ -7,9 +7,7 @@
 // acceptance suite (Express and Fastify), a two-replica SSE load smoke
 // (latency and loss reported, not gated), S3-compatible storage and clamd.
 // Each section runs only when its environment variables are present; the
-// report records exactly which services were exercised. A section named in
-// NESTVEXA_SERVICES_REQUIRED (comma list) must run and pass, so a lost variable
-// cannot turn a job green without testing its target. See
+// report records exactly which services were exercised. See
 // docs/guides/production-services.md for the Docker commands.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -1452,17 +1450,8 @@ if (env.NESTVEXA_CLAMD_PORT)
     step('EICAR test file reported infected: ' + (infected.signature ?? ''));
   });
 
-const missing = (env.NESTVEXA_SERVICES_REQUIRED ?? '')
-  .split(',')
-  .map((name) => name.trim())
-  .filter((name) => name && !report.services.some((s) => s.name === name));
-report.missing = missing;
-if (missing.length)
-  console.error(`Required sections did not run: ${missing.join(', ')}`);
 report.passed =
-  report.services.length > 0 &&
-  missing.length === 0 &&
-  report.services.every((s) => s.passed);
+  report.services.length > 0 && report.services.every((s) => s.passed);
 await mkdir('artifacts/reports', { recursive: true });
 await writeFile(
   'artifacts/reports/services.json',

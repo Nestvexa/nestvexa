@@ -2,9 +2,8 @@
  * Live/HBS helper: binds a server-rendered form or button to a typed action
  * without a framework. State is reflected in attributes the page can style
  * (`data-nv-action-state`, `aria-busy`), validation issues are mapped to
- * `aria-invalid` fields and `[data-nv-error-for]` slots, a 409 conflict sets
- * `data-nv-action-conflict` and reveals `[data-nv-conflict]` elements, and
- * every outcome is dispatched as a bubbling `nv:action` event. Text is assigned with
+ * `aria-invalid` fields and `[data-nv-error-for]` slots, and every outcome
+ * is dispatched as a bubbling `nv:action` event. Text is assigned with
  * `textContent`; server messages are never parsed as HTML.
  */
 import { createActionController } from './state.js';
@@ -55,15 +54,6 @@ function fieldErrors(
   }
 }
 
-/** Shows the page's own conflict notice (for example "Reload and try again"). */
-function conflictNotice(element: HTMLElement, conflict: boolean): void {
-  element.toggleAttribute('data-nv-action-conflict', conflict);
-  for (const notice of element.querySelectorAll<HTMLElement>(
-    '[data-nv-conflict]',
-  ))
-    notice.hidden = !conflict;
-}
-
 /** Returns an unbind function that removes the listener and aborts a running call. */
 export function bindActionElement<M extends AnyActionMethod>(
   element: HTMLElement,
@@ -85,7 +75,6 @@ export function bindActionElement<M extends AnyActionMethod>(
     }
     element.setAttribute('aria-busy', 'true');
     element.setAttribute('data-nv-action-state', 'pending');
-    conflictNotice(element, false);
     const settled = Reflect.apply(controller.run, undefined, [
       input,
     ]) as ReturnType<typeof controller.run>;
@@ -96,8 +85,6 @@ export function bindActionElement<M extends AnyActionMethod>(
         outcome.ok ? 'success' : 'error',
       );
       fieldErrors(element, outcome.ok ? undefined : outcome.error);
-      const conflict = controller.getSnapshot().conflict;
-      conflictNotice(element, conflict);
       options.onSettled?.(outcome, element);
       if (view)
         element.dispatchEvent(
@@ -110,7 +97,6 @@ export function bindActionElement<M extends AnyActionMethod>(
                   code: outcome.error.code,
                   reason: outcome.error.reason,
                   issues: outcome.error.issues,
-                  ...(conflict ? { conflict: true } : {}),
                 },
           }),
         );

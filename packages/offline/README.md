@@ -371,7 +371,7 @@ drafts, snapshots and logout clearing with a Live form; see also the
 
 Status: **Partial**. Opt-in drafts, read-only snapshots, the safe reconnect flow, logout clearing and the opt-in allowlisted offline action queue are implemented and tested in real Chromium (the queue's offline/online replay also in Firefox and WebKit).
 
-- [`examples/offline-progressive`](../../examples/offline-progressive/README.md) wires up the offline action queue: the allowlist, the replay guard, the status and the queue list.
+- No example app wires up the offline action queue yet; the evidence is the fixture-based suites.
 - Multi-replica hosts must supply an atomic shared `OfflineReplayStore`; no Redis store ships.
 - **No service worker.** Reloading a page while fully offline shows the
   browser's own error page; snapshots only help within an already loaded page.
