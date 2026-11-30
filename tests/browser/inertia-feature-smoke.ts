@@ -171,56 +171,38 @@ export function defineClientOnlySuite({
       expect(observed.console).toEqual([]);
     });
 
-    test('the slow deferred-props reload does not overwrite errors flashed meanwhile', async ({
-      page,
+    test('a partial reload does not count as a visit in the session', async ({
+      request,
     }) => {
-      // Home's deferred `stats` answer takes 300 ms. A request that wrote the
-      // session (the visit counter) would save its stale copy when it ends and
-      // drop validation errors and flash messages written in the meantime,
-      // which is what a quick submit right after the first page load does.
-      await page.goto(`${base}/`);
-      const version = await page.evaluate(() => {
-        const script = document.querySelector('script[data-page="app"]');
-        const data: unknown = JSON.parse(script?.textContent ?? '{}');
-        return String(Reflect.get(Object(data), 'version') ?? '');
-      });
-      const xsrf = (await page.context().cookies(base)).find(
-        (cookie) => cookie.name === 'XSRF-TOKEN',
+      // Home used to increase its session counter on partial reloads too. The
+      // slow deferred `stats` answer then saved the session copy it had loaded
+      // and could drop errors or flash messages written meanwhile. This checks
+      // that write directly, one awaited request at a time: racing the requests
+      // instead depends on which one loads the session first.
+      const html = await (await request.get(`${base}/`)).text();
+      const data: unknown = JSON.parse(
+        /<script data-page="app"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ??
+          '{}',
       );
       const inertia = {
         'x-inertia': 'true',
-        'x-inertia-version': version,
-        'x-requested-with': 'XMLHttpRequest',
+        'x-inertia-version': String(Reflect.get(Object(data), 'version') ?? ''),
       };
-      const deferred = page.request.get(`${base}/`, {
-        headers: {
+      const visits = async (headers: Record<string, string>) => {
+        const response = await request.get(`${base}/`, { headers });
+        expect(response.status()).toBe(200);
+        const body = (await response.json()) as { props: { visits?: number } };
+        return body.props.visits;
+      };
+      expect(await visits(inertia)).toBe(2);
+      expect(
+        await visits({
           ...inertia,
           'x-inertia-partial-component': 'Home',
-          'x-inertia-partial-data': 'stats',
-        },
-      });
-      const rejected = await page.request.post(`${base}/users`, {
-        headers: {
-          ...inertia,
-          origin: base,
-          referer: `${base}/users/create`,
-          'x-xsrf-token': decodeURIComponent(xsrf?.value ?? ''),
-        },
-        data: { name: '', email: '' },
-        maxRedirects: 0,
-      });
-      expect(rejected.status()).toBeGreaterThanOrEqual(300);
-      expect(rejected.status()).toBeLessThan(400);
-      expect((await deferred).ok()).toBe(true);
-      const back = await page.request.get(`${base}/users/create`, {
-        headers: inertia,
-      });
-      const body = (await back.json()) as {
-        props: { errors?: Record<string, string> };
-      };
-      expect(body.props.errors).toMatchObject({
-        name: 'The name field is required.',
-      });
+          'x-inertia-partial-data': 'visits',
+        }),
+      ).toBe(2);
+      expect(await visits(inertia)).toBe(3);
     });
   });
 }
