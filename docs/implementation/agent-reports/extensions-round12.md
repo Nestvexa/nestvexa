@@ -67,3 +67,32 @@ from this round is on the local branch `r12-ext12-later` (`0d3b155`). It is
 - **REAL-009:** no example page uses `RealtimeNotifications`.
 - **EXT-004:** no example connects `LiveTags.listener` to a `Cache`. Round 10
   already added a `@DependsOn` example and its browser test.
+
+## Resume here
+
+- **Branches:** `r12-ext12` had only the mail TLS tests, their README line and
+  this report at `2013c0b`; this section is the only later change. The rest is
+  on `r12-ext12-later` at `0d3b155`, unverified. Don't merge that branch as is.
+- **Passed at `0d3b155`:** `mail-smtp-tls` (6 of 6) and
+  `actions-client-reorder` (4 of 4). Neither was rerun at `2013c0b`, after main
+  was merged.
+- **Failed at `0d3b155`:** `services-required`, in both runs (the second one
+  alone). Each time, the four cases that start `scripts/services-check.mjs`
+  timed out at 120 s, and only the case that reads the workflow passed. The
+  logs don't say why. They also show `EBUSY` when the temporary folder was
+  removed, so something was probably still using it. Slow imports are possible
+  but not confirmed: a direct run with no service configured had written no
+  report when it was stopped at 90 s.
+- **Official proof for `command:`:** yes, the changelog of 2026-04-02 and the
+  workflow syntax reference, both linked above. The `s3` and `clamav` jobs have
+  never run.
+- **Not run:** `tsc` and lint on the new tests, the mailer, ORM, extension and
+  conflict tests, the offline browser tests, and `pnpm api:update`. The last
+  build stopped at a type error in `examples/offline-progressive`. The fix has
+  not been built.
+- **Next command**, in a worktree on `r12-ext12-later`, after
+  `pnpm install --frozen-lockfile` and building `@nestvexa/uploads...` and
+  `@nestvexa/realtime-redis...`, with no `NESTVEXA_*` variables set:
+  `node --cpu-prof --cpu-prof-dir=artifacts/prof scripts/services-check.mjs`.
+  It should print "No service configured" and exit 1. Let it finish and time it
+  before changing the test. If it doesn't exit, find out what keeps it running.
