@@ -4814,16 +4814,11 @@
         "examples/custom-engine/src/main.ts"
       ],
       "securityNotes": "Adapters escape by default, render only SafeHtml unescaped, confine templates and includes to the configured root (real-path checks) and are covered by tests/security.test.ts and per-engine tests.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check",
-          "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Heading: VIEW-024 is open."
+      ]
     },
     {
       "sourceKey": "54e98f33ea4613dfda8b8fc6b6c8ae7d069acfdbcabbdb5818adfcde35fb0a08",
@@ -4867,16 +4862,11 @@
         "examples/custom-engine/src/main.ts"
       ],
       "securityNotes": "Adapters escape by default, render only SafeHtml unescaped, confine templates and includes to the configured root (real-path checks) and are covered by tests/security.test.ts and per-engine tests.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check",
-          "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "\"Separately installable\" is not proven for EJS, Pug and Nunjucks. The packed consumers install either every package or only the umbrella. For each engine, test an install of only its tarball, @nestvexa/views and what they depend on; render an escaped value, and check that the other engines and the umbrella are not installed."
+      ]
     },
     {
       "sourceKey": "e72c5ac3dbdad58a4f7237804501c177d7948dba422f125635cf4fe6f0a3ab3d",
@@ -5991,22 +5981,12 @@
         "examples/starter-live/src/projects.ts"
       ],
       "securityNotes": "Synthesizers are selected in server code only; the wire never names a type. Client updates must hydrate (422 otherwise); stored state that no longer hydrates fails closed (409).",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check (install, format, lint, typecheck, test, coverage, size, test:e2e; pack step failed only on Git Bash tar)",
-          "exitCode": 0,
-          "executedAt": "2026-11-01T18:17:43.593Z",
-          "report": "docs/implementation/phase4-checkpoint-verification-2026-11-01.json"
-        },
-        {
-          "command": "pnpm test:pack (PowerShell)",
-          "exitCode": 0,
-          "executedAt": "2026-11-01T20:41:52.309Z",
-          "report": "docs/implementation/pack-consumers-2026-11-01.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No test found sends a custom domain type (defineSynthesizer) to the server and back. Cover both HTTP platforms: a valid value, the next request, a refused value, and identical JSON when the same value is converted twice.",
+        "The comment above JsonValue in packages/live/src/protocol.ts says custom serializers, Date and BigInt are not supported. They are."
+      ]
     },
     {
       "sourceKey": "63c96409d1c8585f212f0b8b36d3a1232cf338e02d4dd291e80ff59182a7f13c",
@@ -7030,16 +7010,11 @@
         "examples/starter-live/views/activity-panel.hbs"
       ],
       "securityNotes": "Closed data-only grammar; ownership boundaries, bounded lifecycle/scheduling and cleanup; host authorization/CSRF/revision checks remain authoritative. No automatic retry of uncertain mutations.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check",
-          "exitCode": 0,
-          "executedAt": "2026-10-31T06:58:56.404Z",
-          "report": "docs/implementation/context-and-observers-hardened-checkpoint-evidence-2026-10-31.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "ADR 0013 says visibility-based loading is deferred, and its update calls the nv:init decision unchanged, but nv:init.visible and .idle both ship. Correct the ADR."
+      ]
     },
     {
       "sourceKey": "b82344d59ecc74e038ca7a3076711d4259f783844c025db60aca26d0bd4deb31",
@@ -20153,22 +20128,11 @@
         "examples/starter-live/src/projects.ts"
       ],
       "securityNotes": "Redirects are application-relative only (server and client). Downloads are single-use, identity-bound, 60 s, 5 MiB, sandboxed attachments. Flash requires a host session; a failed write revokes the snapshot.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check (install, format, lint, typecheck, test, coverage, size, test:e2e; pack step failed only on Git Bash tar)",
-          "exitCode": 0,
-          "executedAt": "2026-11-01T18:17:43.593Z",
-          "report": "docs/implementation/phase4-checkpoint-verification-2026-11-01.json"
-        },
-        {
-          "command": "pnpm test:pack (PowerShell)",
-          "exitCode": 0,
-          "executedAt": "2026-11-01T20:41:52.309Z",
-          "report": "docs/implementation/pack-consumers-2026-11-01.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "\"Navigation transitions\" for Live pages: no implementation, documentation or test was found. Implement them with tests, or record the intended meaning in an accepted ADR. The flash, download and pagination clauses and redirects sent by Live also still need proof."
+      ]
     },
     {
       "sourceKey": "bee73892be24cf37bae867138f6c9d6772a96954008f37849ee04b256914ae72",
