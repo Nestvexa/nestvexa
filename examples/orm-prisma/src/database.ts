@@ -1,9 +1,10 @@
-import { Inject, Injectable, Module } from '@nestjs/common';
+import { Inject, Injectable, Module, Optional } from '@nestjs/common';
 import type {
   DynamicModule,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import type { QueryBudget } from '@nestvexa/observability';
 import { PrismaLibSql } from '@prisma/adapter-libsql';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -22,17 +23,25 @@ import type { Note, NotesStore } from './notes.js';
  */
 
 const DATABASE_FILE = Symbol('DATABASE_FILE');
+const QUERIES = Symbol('QUERIES');
 const migrations = fileURLToPath(
   new URL('../prisma/migrations', import.meta.url),
 );
 
 @Injectable()
 export class PrismaService
-  extends PrismaClient
+  extends PrismaClient<'query'>
   implements OnModuleInit, OnModuleDestroy
 {
-  constructor(@Inject(DATABASE_FILE) file: string) {
-    super({ adapter: new PrismaLibSql({ url: pathToFileURL(file).href }) });
+  constructor(
+    @Inject(DATABASE_FILE) file: string,
+    @Optional() @Inject(QUERIES) queries?: QueryBudget,
+  ) {
+    super({
+      adapter: new PrismaLibSql({ url: pathToFileURL(file).href }),
+      log: [{ emit: 'event', level: 'query' }],
+    });
+    if (queries) this.$on('query', (event) => queries.record(event.query));
   }
   async onModuleInit(): Promise<void> {
     await this.$connect();
@@ -98,11 +107,15 @@ function toNote(row: NoteRow): Note {
 @Module({})
 export class DatabaseModule {
   /** Connects to the database file and prepares the schema before the app starts. */
-  static forRoot(options: { file: string }): DynamicModule {
+  static forRoot(options: {
+    file: string;
+    queries?: QueryBudget;
+  }): DynamicModule {
     return {
       module: DatabaseModule,
       providers: [
         { provide: DATABASE_FILE, useValue: options.file },
+        { provide: QUERIES, useValue: options.queries },
         PrismaService,
         { provide: NOTES_STORE, useClass: PrismaNotesStore },
       ],

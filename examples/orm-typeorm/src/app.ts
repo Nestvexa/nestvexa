@@ -4,6 +4,7 @@ import type { DynamicModule } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ActionsModule } from '@nestvexa/actions';
+import type { QueryBudget } from '@nestvexa/observability';
 import { NestvexaModule, configureNestvexa } from 'nestvexa';
 import type { LiveIdentity } from 'nestvexa';
 import session from 'express-session';
@@ -25,6 +26,8 @@ export interface AppOptions {
   readonly port: number;
   /** SQLite database file (created with its directory when missing). */
   readonly databaseFile: string;
+  /** Development-only N+1 query warnings, counted per request. */
+  readonly queries?: QueryBudget;
   /** Nest log levels; tests pass `false`. */
   readonly logger?: false | ('error' | 'warn' | 'log')[];
 }
@@ -42,7 +45,10 @@ function sessionOf(request: object): SessionRequest | undefined {
 
 function appModule(options: AppOptions): DynamicModule {
   const origin = `http://127.0.0.1:${options.port}`;
-  const database = DatabaseModule.forRoot({ file: options.databaseFile });
+  const database = DatabaseModule.forRoot({
+    file: options.databaseFile,
+    ...(options.queries ? { queries: options.queries } : {}),
+  });
   @Module({})
   class AppModule {}
   return {
@@ -97,6 +103,7 @@ export async function createApp(
     appModule(options),
     { logger: options.logger ?? ['error', 'warn'] },
   );
+  if (options.queries) app.use(options.queries.middleware());
   // Local demonstration: production hosts use a persistent session store, a
   // deployment secret and Secure cookies over HTTPS.
   app.use(

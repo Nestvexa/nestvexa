@@ -1,7 +1,8 @@
 import { Inject, Injectable, Module } from '@nestjs/common';
 import type { DynamicModule, OnModuleDestroy } from '@nestjs/common';
+import type { QueryBudget } from '@nestvexa/observability';
 import { DataSource } from 'typeorm';
-import type { Repository } from 'typeorm';
+import type { Logger, Repository } from 'typeorm';
 import { CreateNotes1794100000000 } from './migrations/1794100000000-create-notes.js';
 import { NoteEntity } from './note.entity.js';
 import { NOTES_STORE } from './notes.js';
@@ -15,6 +16,19 @@ import type { Note, NotesStore } from './notes.js';
  */
 
 const DATA_SOURCE = Symbol('DATA_SOURCE');
+
+/** Reports each statement to the query budget and logs nothing. */
+class QueryLogger implements Logger {
+  constructor(private readonly queries: QueryBudget) {}
+  logQuery(query: string): void {
+    this.queries.record(query);
+  }
+  logQueryError(): void {}
+  logQuerySlow(): void {}
+  logSchemaBuild(): void {}
+  logMigration(): void {}
+  log(): void {}
+}
 
 @Injectable()
 export class TypeOrmNotesStore implements NotesStore, OnModuleDestroy {
@@ -52,7 +66,10 @@ function toNote(row: NoteEntity): Note {
 @Module({})
 export class DatabaseModule {
   /** Opens the database file and applies pending migrations before the app starts. */
-  static forRoot(options: { file: string }): DynamicModule {
+  static forRoot(options: {
+    file: string;
+    queries?: QueryBudget;
+  }): DynamicModule {
     return {
       module: DatabaseModule,
       providers: [
@@ -67,7 +84,12 @@ export class DatabaseModule {
               migrations: [CreateNotes1794100000000],
               migrationsRun: true,
               synchronize: false,
-              logging: false,
+              ...(options.queries
+                ? {
+                    logging: ['query'],
+                    logger: new QueryLogger(options.queries),
+                  }
+                : { logging: false }),
             }).initialize(),
         },
         { provide: NOTES_STORE, useClass: TypeOrmNotesStore },
