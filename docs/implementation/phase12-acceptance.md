@@ -7,8 +7,9 @@ code. It is not an independent review of any kind, and it is not a security revi
 
 Phase 12 is "Hybrid islands and universal actions" (12.1 to 12.6 and its exit gate).
 
-Each row quotes the specification (section 23). The review opened each cited test
-file and read the tests it relies on. "Met" means the code and its tests cover
+Each row quotes the specification (section 23). The review looked at
+the parts of the cited tests and files behind each claim, not every file in
+full. For some tests it read only the assertion lines. "Met" means the code and its tests cover
 the whole item. It does not mean those tests passed for this review: see
 [Evidence](#evidence).
 
