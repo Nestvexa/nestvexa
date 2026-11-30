@@ -72,22 +72,22 @@ cleanup waits for queued writes. The regression test is part of that change on
 
 ## Release blockers
 
-Refreshed against `main` on 2026-11-27 (a documentation update to this
-internal review, not a new review round). Still internal: nothing below has
+Refreshed against `main` on 2026-11-27 and 2026-11-30 (documentation updates
+to this internal review, not new review rounds). Still internal: nothing below has
 been checked by an independent reviewer.
 
-| Blocker                                                                                                                                                                                                                                            | Owner                   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| Independent security review recorded in `security-review.json` with an `independent: true` reviewer                                                                                                                                                | Owner only              |
-| First release through `release.yml`, with its provenance attestation and SBOM verified after publication                                                                                                                                           | Owner and release role  |
-| Complete release matrix (`release-matrix.json`) recorded for the release candidate                                                                                                                                                                 | Release role            |
-| Requirement-level ASVS 5.0 mapping: every chapter has an internal applicability assessment, but the requirement mapping is partial ([ASVS traceability](asvs-traceability.md))                                                                     | Security role, reviewed |
-| No property or fuzz suite for the React, Vue and Svelte adapters, island hydration or the Alpine bridge. The browser runtime and morph invariants are fuzzed (`tests/property-client-runtime.test.ts`); the mutation score is reported, not gating | Security role           |
-| Server-action rate limits and serial locks and pending upload tokens are process-local (idempotency records can be shared through `RedisActionIdempotencyStore`)                                                                                   | Actions and uploads     |
-| No slow-header or slow-body (slowloris) test for the Live, actions and Inertia routes; Node server timeouts are host-owned ([hardening](hardening.md#slow-clients-and-server-timeouts))                                                            | Security role, host     |
-| Durable business idempotency is host-owned: Live revisions and action idempotency keys are not exactly-once effects                                                                                                                                | Host, documented        |
+| Blocker                                                                                                                                                                                                                                                                             | Owner                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Independent security review recorded in `security-review.json` with an `independent: true` reviewer                                                                                                                                                                                 | Owner only              |
+| First release through `release.yml`, with its provenance attestation and SBOM verified after publication                                                                                                                                                                            | Owner and release role  |
+| Complete release matrix (`release-matrix.json`) recorded for the release candidate                                                                                                                                                                                                  | Release role            |
+| Requirement-level ASVS 5.0 mapping: every chapter has an internal applicability assessment, but the requirement mapping is partial ([ASVS traceability](asvs-traceability.md))                                                                                                      | Security role, reviewed |
+| The React, Vue and Svelte browser clients are fuzzed only through the payload they read, not by booting each framework. The browser runtime, page payloads, islands and the Alpine bridge have fuzz suites (`tests/property-*.test.ts`); the mutation score is reported, not gating | Security role           |
+| Server-action rate limits and serial locks and pending upload tokens are process-local (idempotency records can be shared through `RedisActionIdempotencyStore`)                                                                                                                    | Actions and uploads     |
+| Durable business idempotency is host-owned: Live revisions and action idempotency keys are not exactly-once effects                                                                                                                                                                 | Host, documented        |
 
-No longer blockers: real Redis 7, SeaweedFS (S3 API) and ClamAV runs, including
+No longer blockers: slow-header and slow-body clients are bounded and tested on
+the Live, actions and Inertia routes (`tests/slow-clients.test.ts`). Real Redis 7, SeaweedFS (S3 API) and ClamAV runs, including
 a two-replica browser run, passed in `pnpm test:services`
 ([services evidence](../implementation/services-evidence-2026-11-05.json)) and
 `.github/workflows/services.yml` runs the suite on every push to `main` and every pull request.

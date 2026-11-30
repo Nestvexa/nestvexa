@@ -203,7 +203,9 @@ afterwards.
   realtime secrets (the first of `secrets` signs, the others still verify, so you
   can roll), and revoke affected bindings in the Live store and realtime. Pending
   upload tokens expire with `tokenTtlMs` (default 15 minutes) and are dropped on
-  restart; `uploads.discard(request, token)` cancels one immediately.
+  restart; `uploads.discard(request, token)` cancels one immediately. The
+  [cryptographic inventory](crypto-inventory.md#managed-keys) lists every key and
+  how to rotate it.
 - Apply dependency overrides in your own app too: for example the Multer override
   described in [host hardening](hardening.md) does not transfer from this
   repository's lockfile.
