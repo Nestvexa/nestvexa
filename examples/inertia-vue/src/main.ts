@@ -171,10 +171,15 @@ class PagesController {
   @Get()
   @InertiaPage('Home')
   home(@Req() request: SessionRequest): ServerProps<AppPages['Home']> {
-    request.session.visits = (request.session.visits ?? 0) + 1;
+    // A partial reload (the deferred `stats`, the optional `extra`) is not a
+    // new visit and must not change the session: express-session saves the
+    // copy it loaded when the slow response ends, which can overwrite
+    // validation errors that another request wrote meanwhile.
+    if (request.headers['x-inertia-partial-data'] === undefined)
+      request.session.visits = (request.session.visits ?? 0) + 1;
     return {
       greeting: `Welcome to Nestvexa + ${framework}`,
-      visits: request.session.visits,
+      visits: request.session.visits ?? 0,
       renderedBy: 'Nest controller',
       stats: defer(async () => {
         await new Promise((resolve) => setTimeout(resolve, 300));

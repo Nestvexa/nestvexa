@@ -2395,6 +2395,25 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
         );
     };
   }
+  /**
+   * The submitted form after the response was applied. A form without an id
+   * is matched by position, so markup inserted before it (an error summary
+   * and its whitespace) can make the morph re-create it; follow the single owned form carrying the
+   * same nv:submit binding instead of giving up on the detached original.
+   */
+  function submittedForm(state: Component, form: Element): Element {
+    if (form.isConnected) return form;
+    const binding = [...form.attributes].find((attribute) =>
+      /^nv:submit(?:\.|$)/.test(attribute.name),
+    );
+    if (!binding) return form;
+    const matches = owned(state.root).filter(
+      (candidate) =>
+        candidate.tagName === 'FORM' &&
+        candidate.getAttribute(binding.name) === binding.value,
+    );
+    return matches.length === 1 && matches[0] ? matches[0] : form;
+  }
   function invokeEvent(element: Element, action: string): Promise<void> {
     const state = componentFor(element);
     const invoke = () => {
@@ -2414,7 +2433,7 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
             state.revision !== revision
           )
             focusFirstInvalid(
-              element,
+              submittedForm(state, element),
               previous,
               state.root,
               (node) =>

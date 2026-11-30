@@ -84,6 +84,7 @@ test('a guest switches the landing page to Arabic and back; both directions pass
 
   await page.getByRole('button', { name: 'العربية' }).click();
   await expect(page).toHaveURL(base + '/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   expect(await direction(page)).toEqual({
     lang: 'ar',
     dir: 'rtl',
@@ -113,6 +114,7 @@ test('a guest switches the landing page to Arabic and back; both directions pass
 
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page).toHaveURL(base + '/login');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect((await direction(page)).dir).toBe('ltr');
   await expect(page.getByLabel('Email')).toBeVisible();
   await axe(page);
@@ -162,7 +164,9 @@ test('Arabic survives Live updates, realtime refreshes and island interaction on
   const ada = await signIn(browser, 'ada@harbor.test');
   const ben = await signIn(browser, 'ben@harbor.test');
   await ada.page.getByRole('button', { name: 'العربية' }).click();
+  // The form post redirects to the current URL: wait for the Arabic document.
   await expect(ada.page).toHaveURL(base + '/app');
+  await expect(ada.page.locator('html')).toHaveAttribute('lang', 'ar');
   const stream = ada.page.waitForResponse((response) =>
     response.url().includes('/_nestvexa/realtime/sse?'),
   );
@@ -244,6 +248,10 @@ test('Arabic survives Inertia visits: server-rendered RTL, translated Vue pages,
   const ada = await signIn(browser, 'ada@harbor.test');
   const page = ada.page;
   await page.getByRole('button', { name: 'العربية' }).click();
+  // The switch is a native form post that redirects back to the dashboard
+  // (already the current URL); a navigation started before that Arabic
+  // document commits would be interrupted by it.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   // Server-rendered HTML is already right to left and translated.
   const raw = await (await page.request.get(base + '/insights')).text();
   expect(raw).toContain('<html lang="ar" dir="rtl">');
