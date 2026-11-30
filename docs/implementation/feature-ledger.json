@@ -3957,30 +3957,44 @@
       "package": "@nestvexa/views",
       "implementationFiles": [
         "packages/views/src/index.ts",
-        "packages/views/src/adapter-kit.ts",
         "packages/engine-hbs/src/index.ts"
       ],
       "testFiles": [
         "tests/views.test.ts",
-        "tests/custom-engine.test.ts"
+        "tests/lifecycle.test.ts"
       ],
       "docs": [
-        "docs/guides/template-engines.md",
-        "packages/views/README.md",
-        "packages/engine-hbs/README.md"
+        "docs/guides/template-engines.md"
       ],
       "examples": [
-        "examples/starter-hbs/views/home.hbs",
-        "examples/starter-hbs/views/layouts/main.hbs"
+        "examples/custom-engine/src/main.ts"
       ],
-      "securityNotes": "Adapters escape by default, render only SafeHtml unescaped, confine templates and includes to the configured root (real-path checks) and are covered by tests/security.test.ts and per-engine tests.",
+      "securityNotes": "If startup fails, engines already started are cleaned up; shutdown tries to clean up every engine, then reports the failures.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []
@@ -4432,26 +4446,41 @@
         "packages/engine-hbs/src/index.ts"
       ],
       "testFiles": [
-        "tests/views.test.ts",
-        "tests/security.test.ts"
+        "tests/views.test.ts"
       ],
       "docs": [
-        "docs/guides/template-engines.md",
-        "packages/views/README.md",
-        "packages/engine-hbs/README.md"
+        "docs/guides/template-engines.md"
       ],
       "examples": [
-        "examples/starter-hbs/views/home.hbs",
-        "examples/starter-hbs/views/layouts/main.hbs"
+        "examples/starter-hbs/src/main.ts",
+        "examples/starter-hbs/views/home.hbs"
       ],
-      "securityNotes": "HBS uses trusted templates/helpers, escaped normal interpolation and model/path checks. Complete theme/namespace/precompile/live integration and cross-platform acceptance remain pending.",
+      "securityNotes": "Double braces escape values. Triple braces do not, and the guide limits raw output to markup produced by trusted server code.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []
@@ -4468,30 +4497,45 @@
       "priority": "P1",
       "package": "@nestvexa/views",
       "implementationFiles": [
-        "packages/engine-hbs/src/index.ts",
-        "packages/i18n/src/i18n.ts"
+        "packages/engine-hbs/src/index.ts"
       ],
       "testFiles": [
+        "tests/views-composition.test.ts",
         "tests/views.test.ts",
-        "tests/i18n-hbs.test.ts"
+        "tests/lifecycle.test.ts"
       ],
       "docs": [
-        "docs/guides/template-engines.md",
-        "packages/views/README.md",
-        "packages/engine-hbs/README.md"
+        "docs/guides/template-engines.md"
       ],
       "examples": [
-        "examples/starter-hbs/views/home.hbs",
-        "examples/starter-hbs/views/layouts/main.hbs"
+        "examples/views-tour/src/main.ts"
       ],
-      "securityNotes": "HBS uses trusted templates/helpers, escaped normal interpolation and model/path checks. Complete theme/namespace/precompile/live integration and cross-platform acceptance remain pending.",
+      "securityNotes": "Slots accept only trusted HTML. Helpers passed for one render are not kept for the next, and each engine has its own helpers.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []
@@ -4691,29 +4735,46 @@
       "priority": "P1",
       "package": "@nestvexa/views",
       "implementationFiles": [
+        "packages/views/src/adapter-kit.ts",
         "packages/engine-hbs/src/index.ts"
       ],
       "testFiles": [
         "tests/views.test.ts",
-        "tests/security.test.ts"
+        "tests/views-composition.test.ts"
       ],
       "docs": [
-        "docs/guides/template-engines.md",
-        "packages/views/README.md",
-        "packages/engine-hbs/README.md"
+        "docs/guides/template-engines.md"
       ],
       "examples": [
-        "examples/starter-hbs/views/home.hbs",
-        "examples/starter-hbs/views/layouts/main.hbs"
+        "examples/starter-hbs/src/main.ts",
+        "examples/starter-hbs/views/home.hbs"
       ],
-      "securityNotes": "HBS uses trusted templates/helpers, escaped normal interpolation and model/path checks. Complete theme/namespace/precompile/live integration and cross-platform acceptance remain pending.",
+      "securityNotes": "Unsafe model data and template paths are refused; with debug off, render errors leave out the template location.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []

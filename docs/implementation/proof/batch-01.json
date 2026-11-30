@@ -1,0 +1,566 @@
+{
+  "reviewedCommit": "1bf56b7bc249e76f842ae926360425d7a258a929",
+  "evidence": "docs/implementation/ci-evidence-5287fc3.json",
+  "note": "Internal review, not an independent one. A script checked that each quote is in the code at the reviewed commit and at the commit with green CI. The script cannot judge whether a quote proves its clause; a second reviewer and the coordinator judged that.",
+  "rows": {
+    "VIEW-004": {
+      "checked": "Read in full after the 16:05 rule: views/src/index.ts, engine-hbs/src/index.ts, views.test.ts, lifecycle.test.ts, the template-engines guide and custom-engine main.ts. Not read: the TokenEngine source that the example imports.",
+      "clauses": [
+        {
+          "clause": "register lifecycle",
+          "why": "Registering checks the name and the adapter, then stores it. The test refuses a duplicate and an unknown engine, and renders through the registered one.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/index.ts",
+              "start": 109,
+              "end": 119,
+              "quote": "  register(engine: ViewEngineAdapter): void {\n    if (!/^[a-z][a-z0-9-]*$/.test(engine.name))\n      throw new ViewError('INVALID_VIEW', 'Invalid engine name');\n    assertAdapterShape(engine);\n    if (this.#engines.has(engine.name))\n      throw new ViewError(\n        'DUPLICATE_ENGINE',\n        `Engine already registered: ${engine.name}`,\n      );\n    this.#engines.set(engine.name, engine);\n  }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 266,
+              "end": 269,
+              "quote": "    const registry = new ViewEngineRegistry();\n    registry.register(engine);\n    expect(() => registry.register(engine)).toThrow(/already registered/);\n    expect(() => registry.get('unknown')).toThrow(/Unknown engine/);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 276,
+              "end": 283,
+              "quote": "    const html = await Promise.all(\n      ['Alice', 'Bob'].map((title) =>\n        registry.render('hbs', 'page', {}, { title }, [compose]),\n      ),\n    );\n    expect(html[0]).toContain('Alice');\n    expect(html[0]).not.toContain('Bob');\n    expect(html[1]).toContain('Bob');"
+            },
+            {
+              "kind": "example",
+              "file": "examples/custom-engine/src/main.ts",
+              "start": 48,
+              "end": 50,
+              "quote": "const views = new ViewEngineRegistry();\nviews.register(renderer);\nviews.requireAll('tokens', ['layouts', 'slots', 'safeHtml']);"
+            }
+          ]
+        },
+        {
+          "clause": "initialize lifecycle",
+          "why": "Engines start in order. If one fails, those already started are disposed and the error is passed on; the test checks both. The HBS engine checks its template folder when it starts.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/index.ts",
+              "start": 188,
+              "end": 199,
+              "quote": "  async initialize(): Promise<void> {\n    const initialized: ViewEngineAdapter[] = [];\n    try {\n      for (const engine of this.#engines.values()) {\n        await engine.initialize();\n        initialized.push(engine);\n      }\n    } catch (error) {\n      await Promise.allSettled(initialized.map((engine) => engine.dispose()));\n      throw error;\n    }\n  }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 244,
+              "end": 248,
+              "quote": "  async initialize(): Promise<void> {\n    this.#helpersLocked = true;\n    if (this.#precompiled) return;\n    await this.#root.assertDirectory();\n  }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 305,
+              "end": 331,
+              "quote": "    registry.register({\n      name: 'first',\n      extensions: [],\n      capabilities: engine.capabilities,\n      initialize: async () => {\n        events.push('init');\n      },\n      render: async () => '',\n      dispose: async () => {\n        events.push('dispose');\n      },\n    });\n    registry.register({\n      name: 'second',\n      extensions: [],\n      capabilities: engine.capabilities,\n      initialize: async () => {\n        throw new Error('startup');\n      },\n      render: async () => '',\n      dispose: async () => {\n        events.push('failed-dispose');\n        throw new Error('shutdown');\n      },\n    });\n    await expect(registry.initialize()).rejects.toThrow('startup');\n    expect(events).toEqual(['init', 'dispose']);"
+            },
+            {
+              "kind": "example",
+              "file": "examples/custom-engine/src/main.ts",
+              "start": 99,
+              "end": 106,
+              "quote": "class RendererLifecycle {\n  onModuleInit(): Promise<void> {\n    return renderer.initialize();\n  }\n  onApplicationShutdown(): Promise<void> {\n    return renderer.dispose();\n  }\n}"
+            }
+          ]
+        },
+        {
+          "clause": "dispose lifecycle",
+          "why": "Every engine is disposed in reverse order even if one fails, and the failures are reported together. A second test shows that disposing the HBS engine clears cached templates.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/index.ts",
+              "start": 200,
+              "end": 209,
+              "quote": "  async dispose(): Promise<void> {\n    const results = await Promise.allSettled(\n      [...this.#engines.values()].reverse().map((engine) => engine.dispose()),\n    );\n    const errors = results.flatMap((result) =>\n      result.status === 'rejected' ? [result.reason as unknown] : [],\n    );\n    if (errors.length)\n      throw new AggregateError(errors, 'View engine cleanup failed');\n  }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 249,
+              "end": 254,
+              "quote": "  clearCache(): void {\n    this.#cache.clear();\n  }\n  async dispose(): Promise<void> {\n    this.clearCache();\n  }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 332,
+              "end": 333,
+              "quote": "    await expect(registry.dispose()).rejects.toThrow('cleanup failed');\n    expect(events.slice(2)).toEqual(['failed-dispose', 'dispose']);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/lifecycle.test.ts",
+              "start": 71,
+              "end": 81,
+              "quote": "      expect(await engine.render('home', { name: 'first' })).toBe('first');\n      await writeFile(join(root, 'home.hbs'), 'updated {{name}}');\n      expect(await engine.render('home', { name: 'cached' })).toBe('cached');\n      await app.close();\n      apps.delete(app);\n      expect(dispose).toHaveBeenCalledTimes(1);\n      await expect(configureNestvexa(app)).rejects.toThrow('has shut down');\n      // HbsEngine.dispose releases caches; direct engine reuse is supported independently of the closed host.\n      expect(await engine.render('home', { name: 'fresh' })).toBe(\n        'updated fresh',\n      );"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 276,
+              "end": 276,
+              "quote": "A third-party adapter implements `ViewEngineAdapter` (`name`, `extensions`, honest `capabilities`, `initialize`, `render`, `dispose`). `@nestvexa/views` exports the hardened building blocks used by the first-party adapters:"
+            }
+          ]
+        }
+      ]
+    },
+    "VIEW-015": {
+      "checked": "Read in full after the 16:05 rule: engine-hbs/src/index.ts, views.test.ts, the template-engines guide, and starter-hbs main.ts and home.hbs. Not read: the Handlebars library, so default escaping rests on the test output. The {{{ }}} bypass has no test; the row only asks for it to be documented.",
+      "clauses": [
+        {
+          "clause": "standard escaped `{{value}}`",
+          "why": "The engine compiles templates with no escaping option, and the test checks that a script value in double braces comes out escaped. The starter passes a script string to a double-brace template.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 328,
+              "end": 333,
+              "quote": "    const template: HbsTemplate = Object.freeze({\n      id,\n      render: this.#hbs.compile(program),\n      parent,\n      partialLines: partialLines(program),\n    });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 41,
+              "end": 53,
+              "quote": "  it('escapes interpolation and retains Unicode through layout/partial/slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-hbs/src/main.ts",
+              "start": 13,
+              "end": 17,
+              "quote": "    return {\n      title: 'Nestvexa',\n      message: 'Build full-stack. Stay in Nest.',\n      example: '<script>alert(\"escaped\")</script>',\n    };"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-hbs/views/home.hbs",
+              "start": 3,
+              "end": 4,
+              "quote": "<h2>Escaping is on by default</h2>\n<pre>{{example}}</pre>"
+            }
+          ]
+        },
+        {
+          "clause": "document that `{{{value}}}` bypasses escaping",
+          "why": "The guide says each engine has a raw syntax that bypasses escaping, and its table lists triple braces for HBS.",
+          "proof": [
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 43,
+              "end": 47,
+              "quote": "Every adapter escapes by default. Each engine also has a deliberate raw-output syntax that **bypasses escaping**; use it only for markup produced by trusted server code.\n\n| Engine   | Escaped               | Raw (bypass)                     |\n| -------- | --------------------- | -------------------------------- |\n| HBS      | `{{ value }}`         | `{{{ value }}}`                  |"
+            }
+          ],
+          "kinds": ["doc"],
+          "kindsReason": "This clause only asks for documentation."
+        }
+      ]
+    },
+    "VIEW-016": {
+      "checked": "Read in full after the 16:05 rule: engine-hbs/src/index.ts, views.test.ts, views-composition.test.ts, lifecycle.test.ts, the template-engines guide and views-tour main.ts. Not read: the views-tour templates. Judgement call: the adapter has no section helper, so I count the layout chain, its body and named slots as the composition pattern the row asks for.",
+      "clauses": [
+        {
+          "clause": "layouts",
+          "why": "The view is placed in its layout and then in each parent layout. The test checks the exact nested output and refuses a layout loop.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 466,
+              "end": 483,
+              "quote": "      let html = invoke(await this.#template(view, theme), context, runtime);\n      let layout = options.layout ?? this.#options.defaultLayout;\n      const seen = new Set<string>();\n      while (layout) {\n        const template = await this.#template(layout, theme);\n        if (seen.has(template.id) || seen.size >= maxLayoutDepth)\n          throw new ViewError(\n            'INVALID_VIEW',\n            `Layout inheritance cycle or depth over ${maxLayoutDepth}: ${template.id}`,\n          );\n        seen.add(template.id);\n        html = invoke(\n          template,\n          { ...context, body: new hbs.SafeString(html) },\n          runtime,\n        );\n        layout = template.parent;\n      }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views-composition.test.ts",
+              "start": 182,
+              "end": 211,
+              "quote": "  it('renders namespaced views and layouts through each inherited parent', async () => {\n    const hbs = engine();\n    await hbs.initialize();\n    expect(\n      await hbs.render(\n        'admin::users/index',\n        { title: '<Users>' },\n        {\n          layout: 'layouts/admin',\n          slots: { side: SafeHtml.trusted('<b>s</b>') },\n        },\n      ),\n    ).toBe(\n      '<html><body><section><div class=\"admin\"><h1>&lt;Users&gt;</h1></div></section><aside><b>s</b></aside></body></html>',\n    );\n    expect(\n      await hbs.render(\n        'page',\n        { title: 'x' },\n        { layout: 'admin::layouts/panel' },\n      ),\n    ).toBe(\n      '<html><body><nav>panel</nav><p>x</p><i>card</i><aside></aside></body></html>',\n    );\n    expect(await hbs.render('page', { title: 'x' }, { layout: false })).toBe(\n      '<p>x</p><i>card</i>',\n    );\n    await expect(\n      hbs.render('page', { title: 'x' }, { layout: 'layouts/loop-a' }),\n    ).rejects.toMatchObject({ code: 'INVALID_VIEW' });"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 199,
+              "end": 199,
+              "quote": "The layout chosen for a render (`RenderOptions.layout` or `defaultLayout`) receives the view as `body`; if that layout starts with `{{!< parent}}`, its output becomes the parent's `body`, and so on. Slots and the model are available at every level. Chains are limited to 8 layouts and cycles fail with `INVALID_VIEW`. `layout: false` still renders a bare fragment. The directive is a Handlebars comment, so it renders nothing; it is honored only in layouts. Precompiled modules record the parent of each layout."
+            },
+            {
+              "kind": "example",
+              "file": "examples/views-tour/src/main.ts",
+              "start": 217,
+              "end": 224,
+              "quote": "    NestvexaModule.forRoot(\n      {\n        views: {\n          root: directory('views'),\n          layout: 'layout',\n          namespaces: { admin: directory('modules/admin/views') },\n          themes: { dark: directory('themes/dark') },\n        },"
+            }
+          ]
+        },
+        {
+          "clause": "partials",
+          "why": "Each configured alias loads a template that renders as a partial. The tests check a partial's output and the error for a missing one.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 404,
+              "end": 413,
+              "quote": "      const partials: Record<string, Handlebars.TemplateDelegate> =\n        Object.create(null) as Record<string, Handlebars.TemplateDelegate>;\n      for (const [alias, file] of Object.entries(partialFiles)) {\n        const template = await this.#template(file, theme);\n        // Partials receive Handlebars' own options (data, block params, helpers).\n        partials[alias] = (\n          context: unknown,\n          runtime?: Handlebars.RuntimeOptions,\n        ) => invoke(template, context, runtime ?? {});\n      }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 41,
+              "end": 53,
+              "quote": "  it('escapes interpolation and retains Unicode through layout/partial/slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 190,
+              "end": 195,
+              "quote": "  it('reports missing partial and parse errors with a retained development cause', async () => {\n    await writeFile(path.join(root, 'missing-partial.hbs'), '{{> absent}}');\n    await expect(engine.render('missing-partial', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n      cause: expect.any(Error),\n    });"
+            }
+          ]
+        },
+        {
+          "clause": "section/slots via composition pattern",
+          "why": "Slots are copied as view data, and only SafeHtml becomes raw markup. The tests check a slot beside the layout body, and a slot that reaches the outermost layout through nested ones.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 459,
+              "end": 465,
+              "quote": "      const context = {\n        ...safe,\n        slots: copyViewModel(\n          options.slots ?? {},\n          (html: SafeHtml) => new hbs.SafeString(html.value),\n        ),\n      };"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 41,
+              "end": 53,
+              "quote": "  it('escapes interpolation and retains Unicode through layout/partial/slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views-composition.test.ts",
+              "start": 186,
+              "end": 196,
+              "quote": "      await hbs.render(\n        'admin::users/index',\n        { title: '<Users>' },\n        {\n          layout: 'layouts/admin',\n          slots: { side: SafeHtml.trusted('<b>s</b>') },\n        },\n      ),\n    ).toBe(\n      '<html><body><section><div class=\"admin\"><h1>&lt;Users&gt;</h1></div></section><aside><b>s</b></aside></body></html>',\n    );"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 199,
+              "end": 199,
+              "quote": "The layout chosen for a render (`RenderOptions.layout` or `defaultLayout`) receives the view as `body`; if that layout starts with `{{!< parent}}`, its output becomes the parent's `body`, and so on. Slots and the model are available at every level. Chains are limited to 8 layouts and cycles fail with `INVALID_VIEW`. `layout: false` still renders a bare fragment. The directive is a Handlebars comment, so it renders nothing; it is honored only in layouts. Precompiled modules record the parent of each layout."
+            }
+          ]
+        },
+        {
+          "clause": "local helpers",
+          "why": "Helpers passed to a render are used for that render only. Two renders get different results from helpers with the same name, and a later render without one fails.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 357,
+              "end": 363,
+              "quote": "      const helpers = {\n        ...Object.fromEntries(this.#helpers),\n        ...options.helpers,\n      };\n      const partialFiles = { ...this.#options.partials, ...options.partials };\n      assertViewAliases(helpers);\n      assertViewAliases(partialFiles);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 434,
+              "end": 451,
+              "quote": "      for (const [name, helper] of Object.entries(helpers)) {\n        // The Handlebars context is forwarded so trusted block helpers can\n        // render their body with options.fn(this).\n        adaptedHelpers[name] = located(function (\n          this: unknown,\n          ...args: unknown[]\n        ) {\n          const result: unknown = Reflect.apply(helper, this, args);\n          if (result instanceof Promise)\n            throw new ViewError(\n              'RENDER_FAILED',\n              'Async helpers are unsupported; use a view composer',\n            );\n          return result instanceof SafeHtml\n            ? new hbs.SafeString(result.value)\n            : result;\n        });\n      }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/lifecycle.test.ts",
+              "start": 161,
+              "end": 176,
+              "quote": "      const rendered = await Promise.all([\n        engine.render(\n          'home',\n          { name: 'Alice', tenant: 'one', value: 'A' },\n          { helpers: { format: (value) => `first-${String(value)}` } },\n        ),\n        engine.render(\n          'home',\n          { name: 'Bob', tenant: 'two', value: 'B' },\n          { helpers: { format: (value) => `second-${String(value)}` } },\n        ),\n      ]);\n      expect(rendered).toEqual(['Alice one first-A', 'Bob two second-B']);\n      await expect(\n        engine.render('home', { name: 'Eve', tenant: 'three', value: 'C' }),\n      ).rejects.toThrow();"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 203,
+              "end": 203,
+              "quote": "`@nestvexa/views` exports engine-neutral, synchronous helpers. Register engine-wide helpers with the engine `helpers` option (or `HbsEngine.registerHelpers`), per-request helpers with `RenderOptions.helpers`. Helper arguments are normalized with `helperArguments`: Handlebars hash arguments, Nunjucks keyword arguments and plain objects (EJS/Pug) all work."
+            },
+            {
+              "kind": "example",
+              "file": "examples/views-tour/src/main.ts",
+              "start": 151,
+              "end": 157,
+              "quote": "  posts(@Query('role') role?: string) {\n    return this.engine.render(\n      'posts',\n      { title: 'Posts', role: role ?? 'guest' },\n      { helpers: permissionHelpers(checkFor(role)) },\n    );\n  }"
+            }
+          ]
+        },
+        {
+          "clause": "global helpers",
+          "why": "Helpers given to the constructor apply to every render on that engine. The tests check their escaped output and that two engines keep separate helpers.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 165,
+              "end": 166,
+              "quote": "    for (const [name, helper] of Object.entries(this.#options.helpers ?? {}))\n      this.#helpers.set(name, helper);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 357,
+              "end": 360,
+              "quote": "      const helpers = {\n        ...Object.fromEntries(this.#helpers),\n        ...options.helpers,\n      };"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 134,
+              "end": 145,
+              "quote": "  it('keeps helper registrations isolated and wraps missing template/helper failures', async () => {\n    await writeFile(path.join(root, 'helper.hbs'), '{{greet title}}');\n    const custom = new HbsEngine({\n      root,\n      helpers: { greet: (title) => `Hello ${String(title)}` },\n    });\n    expect(await custom.render('helper', { title: '<x>' })).toBe(\n      'Hello &lt;x&gt;',\n    );\n    await expect(engine.render('helper', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n    });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/lifecycle.test.ts",
+              "start": 182,
+              "end": 203,
+              "quote": "  it('keeps helper registrations and template caches scoped to separate engine instances', async () => {\n    const root = await templateRoot();\n    await writeFile(join(root, 'home.hbs'), '{{brand}} {{name}}');\n    const first = new HbsEngine({\n      root,\n      cache: true,\n      helpers: { brand: () => 'first' },\n    });\n    const second = new HbsEngine({\n      root,\n      cache: true,\n      helpers: { brand: () => 'second' },\n    });\n    try {\n      expect(await first.render('home', { name: 'Alice' })).toBe('first Alice');\n      expect(await second.render('home', { name: 'Bob' })).toBe('second Bob');\n      await writeFile(join(root, 'home.hbs'), 'updated {{brand}} {{name}}');\n      first.clearCache();\n      expect(await first.render('home', { name: 'Alice' })).toBe(\n        'updated first Alice',\n      );\n      expect(await second.render('home', { name: 'Bob' })).toBe('second Bob');"
+            }
+          ]
+        }
+      ]
+    },
+    "VIEW-022": {
+      "checked": "Read in full after the 16:05 rule: engine-hbs/src/index.ts, adapter-kit.ts, views.test.ts, views-composition.test.ts, the template-engines guide, and starter-hbs main.ts and home.hbs. vitest.config.ts includes both test files, and ci.yml runs the Vitest suite on Ubuntu and Windows. Not read: the Handlebars library. The Unicode test uses Arabic text in the data, not in a template or a file name.",
+      "clauses": [
+        {
+          "clause": "tests for Unicode",
+          "why": "Text values are copied unchanged, and Arabic text comes through the partial and layout intact.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 463,
+              "end": 469,
+              "quote": "    if (\n      value === null ||\n      value === undefined ||\n      typeof value === 'string' ||\n      typeof value === 'boolean'\n    )\n      return value;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 41,
+              "end": 53,
+              "quote": "  it('escapes interpolation and retains Unicode through layout/partial/slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            }
+          ]
+        },
+        {
+          "clause": "tests for HTML injection",
+          "why": "Script text is escaped. A plain object that looks like trusted HTML stays escaped, and one with a toHTML function is refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 328,
+              "end": 333,
+              "quote": "    const template: HbsTemplate = Object.freeze({\n      id,\n      render: this.#hbs.compile(program),\n      parent,\n      partialLines: partialLines(program),\n    });"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 471,
+              "end": 476,
+              "quote": "    if (value instanceof SafeHtml) return trusted(value);\n    if (typeof value !== 'object')\n      throw new ViewError(\n        'UNSAFE_MODEL',\n        'Only finite JSON values and trusted HTML may enter a view',\n      );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 41,
+              "end": 53,
+              "quote": "  it('escapes interpolation and retains Unicode through layout/partial/slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 177,
+              "end": 189,
+              "quote": "  it('keeps untrusted fragment-shaped objects escaped and rejects hostile toHTML methods', async () => {\n    await writeFile(path.join(root, 'fragment.hbs'), '{{fragment.value}}');\n    expect(\n      await engine.render('fragment', {\n        fragment: { value: '<script>bad</script>' },\n      }),\n    ).toBe('&lt;script&gt;bad&lt;/script&gt;');\n    await expect(\n      engine.render('fragment', {\n        fragment: { toHTML: () => '<script>bad</script>' },\n      }),\n    ).rejects.toMatchObject({ code: 'UNSAFE_MODEL' });\n  });"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-hbs/src/main.ts",
+              "start": 13,
+              "end": 17,
+              "quote": "    return {\n      title: 'Nestvexa',\n      message: 'Build full-stack. Stay in Nest.',\n      example: '<script>alert(\"escaped\")</script>',\n    };"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-hbs/views/home.hbs",
+              "start": 3,
+              "end": 4,
+              "quote": "<h2>Escaping is on by default</h2>\n<pre>{{example}}</pre>"
+            }
+          ]
+        },
+        {
+          "clause": "tests for prototype pollution",
+          "why": "Prototype keys and accessors are refused, and the copied objects have no prototype. The test checks the refusal, that no accessor ran, and that Object.prototype is unchanged.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 492,
+              "end": 500,
+              "quote": "    const output: Record<string, unknown> | unknown[] = Array.isArray(value)\n      ? []\n      : (Object.create(null) as Record<string, unknown>);\n    for (const [key, descriptor] of Object.entries(\n      Object.getOwnPropertyDescriptors(value),\n    )) {\n      if (Array.isArray(value) && key === 'length') continue;\n      if (forbiddenKeys.has(key) || descriptor.get || descriptor.set)\n        throw new ViewError('UNSAFE_MODEL', 'Unsafe view model property');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 91,
+              "end": 106,
+              "quote": "    for (const value of [\n      JSON.parse('{\"__proto__\":{\"polluted\":true}}') as unknown,\n      new Date(),\n      () => 'secret',\n      NaN,\n      Infinity,\n      1n,\n      accessor,\n      cyclic,\n    ]) {\n      await expect(engine.render('page', { value })).rejects.toMatchObject({\n        code: 'UNSAFE_MODEL',\n      });\n    }\n    expect(calls).toBe(0);\n    expect(Object.prototype).not.toHaveProperty('polluted');"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 270,
+              "end": 270,
+              "quote": "- Models accept finite JSON values, `undefined` and `SafeHtml` only. Prototype keys, accessors (never invoked), class instances, functions, symbols, cycles, depth over 32 and more than 10,000 values are rejected."
+            }
+          ]
+        },
+        {
+          "clause": "tests for helper exceptions",
+          "why": "A helper error is wrapped as RENDER_FAILED, and in debug mode it names the template and line. The tests check the error code, the location inside a partial, and that the location is left out with debug off.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 365,
+              "end": 377,
+              "quote": "      const located = (helper: (...args: unknown[]) => unknown) =>\n        function (this: unknown, ...args: unknown[]): unknown {\n          try {\n            return Reflect.apply(helper, this, args);\n          } catch (error) {\n            // The innermost helper records first; outer helpers keep its location.\n            trace.failure ??= {\n              template: trace.stack.at(-1) ?? view,\n              line: lineOf(args.at(-1)),\n            };\n            throw error;\n          }\n        };"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 485,
+              "end": 502,
+              "quote": "    } catch (thrown) {\n      const location =\n        thrown instanceof TemplateLoadError ? thrown.location : trace.failure;\n      const cause = thrown instanceof TemplateLoadError ? thrown.cause : thrown;\n      if (cause instanceof ViewError && cause.code !== 'RENDER_FAILED')\n        throw cause;\n      if (cause instanceof ViewError && !this.#debug) throw cause;\n      throw new ViewError('RENDER_FAILED', this.#failure(view, location), {\n        cause,\n      });\n    }\n  }\n  #failure(view: string, location: TemplateLocation | undefined): string {\n    const base = `Unable to render view: ${view}`;\n    if (!this.#debug || !location) return base;\n    return location.line === undefined\n      ? `${base} (${location.template})`\n      : `${base} (${location.template}:${location.line})`;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 149,
+              "end": 161,
+              "quote": "    await expect(\n      custom.render(\n        'helper',\n        {},\n        {\n          helpers: {\n            greet: () => {\n              throw new Error('helper failed');\n            },\n          },\n        },\n      ),\n    ).rejects.toMatchObject({ code: 'RENDER_FAILED' });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views-composition.test.ts",
+              "start": 300,
+              "end": 318,
+              "quote": "  it.each([\n    ['parse', 'parse.hbs:4'],\n    ['missing-partial', 'missing-partial.hbs:3'],\n    ['helper', 'partials/row.hbs:2'],\n    ['missing-helper', 'missing-helper.hbs:4'],\n    ['builtin', 'builtin.hbs:2'],\n  ])('%s', async (view, location) => {\n    const engine = create();\n    await engine.initialize();\n    const error = await engine\n      .render(view, { title: 't' })\n      .catch((e: unknown) => e);\n    expect(error).toBeInstanceOf(ViewError);\n    expect(error).toMatchObject({\n      code: 'RENDER_FAILED',\n      message: `Unable to render view: ${view} (${location})`,\n      cause: expect.any(Error),\n    });\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views-composition.test.ts",
+              "start": 327,
+              "end": 333,
+              "quote": "  it('omits locations in production mode', async () => {\n    const engine = create(false);\n    await engine.initialize();\n    await expect(engine.render('helper', {})).rejects.toThrow(\n      /^Unable to render view: helper$/,\n    );\n  });"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 272,
+              "end": 272,
+              "quote": "- Errors are `ViewError` (`INVALID_VIEW`, `UNSAFE_MODEL`, `UNSUPPORTED_CAPABILITY`, `RENDER_FAILED`). With `debug` (default when `cache` is off) messages name the failing template and line, for example `Unable to render view: home (partials/row.hbs:2)`; production messages name only the view. HBS locates parse errors, helper and built-in helper exceptions, missing helpers and missing partials (by the line of the `{{> name}}` reference); precompiled HBS views report the template but no line for missing partials. Never send `cause` to clients."
+            }
+          ]
+        },
+        {
+          "clause": "tests for missing partials",
+          "why": "A missing partial fails with RENDER_FAILED and keeps the original error. In debug mode the message gives the line that refers to it; the second test covers that case.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 387,
+              "end": 399,
+              "quote": "          const missing =\n            error instanceof Error\n              ? /^The partial (.+) could not be found$/.exec(error.message)?.[1]\n              : undefined;\n          trace.failure ??= {\n            template: template.id,\n            line:\n              handlebarsLine(error) ??\n              (missing === undefined\n                ? undefined\n                : template.partialLines.get(missing)),\n          };\n          throw error;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 190,
+              "end": 195,
+              "quote": "  it('reports missing partial and parse errors with a retained development cause', async () => {\n    await writeFile(path.join(root, 'missing-partial.hbs'), '{{> absent}}');\n    await expect(engine.render('missing-partial', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n      cause: expect.any(Error),\n    });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views-composition.test.ts",
+              "start": 300,
+              "end": 318,
+              "quote": "  it.each([\n    ['parse', 'parse.hbs:4'],\n    ['missing-partial', 'missing-partial.hbs:3'],\n    ['helper', 'partials/row.hbs:2'],\n    ['missing-helper', 'missing-helper.hbs:4'],\n    ['builtin', 'builtin.hbs:2'],\n  ])('%s', async (view, location) => {\n    const engine = create();\n    await engine.initialize();\n    const error = await engine\n      .render(view, { title: 't' })\n      .catch((e: unknown) => e);\n    expect(error).toBeInstanceOf(ViewError);\n    expect(error).toMatchObject({\n      code: 'RENDER_FAILED',\n      message: `Unable to render view: ${view} (${location})`,\n      cause: expect.any(Error),\n    });\n  });"
+            }
+          ]
+        },
+        {
+          "clause": "tests for Windows paths",
+          "why": "Backslashes and colons, which include drive letters, are refused before any file is read. A path that leaves the root through a Windows junction is refused once its real path is known.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 27,
+              "end": 40,
+              "quote": "  if (\n    typeof view !== 'string' ||\n    !view ||\n    view.length > maxViewIdLength ||\n    view.includes('\\\\') ||\n    view.includes(':') ||\n    unsafeViewCharacter.test(view) ||\n    path.posix.isAbsolute(view) ||\n    view.split('/').some((part) => !part || part === '.' || part === '..')\n  )\n    throw new ViewError(\n      'INVALID_VIEW',\n      'View must be a root-relative forward-slash identifier',\n    );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 328,
+              "end": 329,
+              "quote": "      if (!inside(await realpath(mount.base), filename))\n        throw new ViewError('INVALID_VIEW', 'Template symlink escapes root');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 54,
+              "end": 67,
+              "quote": "  it('rejects traversal, absolute paths, alternate separators, streams and null bytes', async () => {\n    for (const name of [\n      '../secret',\n      '/secret',\n      'x/../../secret',\n      'x\\\\secret',\n      'C:/secret',\n      'secret\\0',\n      'x//secret',\n    ])\n      await expect(engine.render(name, {})).rejects.toMatchObject({\n        code: 'INVALID_VIEW',\n      });\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 68,
+              "end": 75,
+              "quote": "  it('rejects junction escape outside the configured real root', async () => {\n    const outside = await mkdtemp(path.join(tmpdir(), 'nestvexa-outside-'));\n    try {\n      await writeFile(path.join(outside, 'secret.hbs'), 'private');\n      await symlink(outside, path.join(root, 'linked'), 'junction');\n      await expect(engine.render('linked/secret', {})).rejects.toMatchObject({\n        code: 'INVALID_VIEW',\n      });"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 268,
+              "end": 268,
+              "quote": "- View IDs are root-relative forward-slash identifiers: no absolute paths, `..`/`.` segments, backslashes, drive letters, `:` streams, empty segments or NUL bytes. Real paths must stay inside the real root (symlink/junction escapes are rejected)."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
