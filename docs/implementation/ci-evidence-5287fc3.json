@@ -1,0 +1,193 @@
+{
+  "kind": "github-actions-evidence",
+  "headSha": "5287fc33a0077f4abb39a1d9df06afb3bf28188a",
+  "generatedAt": "2026-11-30T13:46:04.787Z",
+  "note": "Read from the GitHub Actions API. This is the project's own CI, not an independent review. A flaky test may have passed only on retry; see each run's flaky report.",
+  "runs": [
+    {
+      "workflow": "CI",
+      "id": 46385335049,
+      "attempt": 1,
+      "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049",
+      "headSha": "5287fc33a0077f4abb39a1d9df06afb3bf28188a",
+      "conclusion": "success",
+      "updatedAt": "2026-11-30T10:23:16Z",
+      "jobs": [
+        {
+          "name": "docker",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734122642",
+          "completedAt": "2026-11-30T08:53:16Z",
+          "commands": []
+        },
+        {
+          "name": "foundation (windows-latest, 24)",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734122964",
+          "completedAt": "2026-11-30T10:23:16Z",
+          "commands": [
+            "pnpm install --frozen-lockfile",
+            "pnpm format:check",
+            "pnpm typecheck",
+            "pnpm lint",
+            "pnpm api:check",
+            "pnpm exec playwright install --with-deps chromium firefox webkit",
+            "pnpm test",
+            "pnpm size:check",
+            "pnpm test:e2e",
+            "pnpm test:pack",
+            "pnpm docs:build"
+          ]
+        },
+        {
+          "name": "foundation (ubuntu-latest, 22)",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734123116",
+          "completedAt": "2026-11-30T09:47:02Z",
+          "commands": [
+            "pnpm install --frozen-lockfile",
+            "pnpm format:check",
+            "pnpm typecheck",
+            "pnpm lint",
+            "pnpm api:check",
+            "pnpm exec playwright install --with-deps chromium firefox webkit",
+            "pnpm test",
+            "pnpm size:check",
+            "pnpm test:e2e",
+            "pnpm test:pack",
+            "pnpm docs:build"
+          ]
+        },
+        {
+          "name": "foundation (ubuntu-latest, 24)",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734123158",
+          "completedAt": "2026-11-30T09:47:06Z",
+          "commands": [
+            "pnpm install --frozen-lockfile",
+            "pnpm format:check",
+            "pnpm typecheck",
+            "pnpm lint",
+            "pnpm api:check",
+            "pnpm exec playwright install --with-deps chromium firefox webkit",
+            "pnpm test:coverage",
+            "pnpm size:check",
+            "pnpm test:e2e",
+            "pnpm test:pack",
+            "pnpm docs:build"
+          ]
+        },
+        {
+          "name": "nest-matrix (oldest)",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734123164",
+          "completedAt": "2026-11-30T08:53:59Z",
+          "commands": ["node scripts/nest-matrix.mjs --nest oldest"]
+        },
+        {
+          "name": "foundation (windows-latest, 22)",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734123177",
+          "completedAt": "2026-11-30T10:13:58Z",
+          "commands": [
+            "pnpm install --frozen-lockfile",
+            "pnpm format:check",
+            "pnpm typecheck",
+            "pnpm lint",
+            "pnpm api:check",
+            "pnpm exec playwright install --with-deps chromium firefox webkit",
+            "pnpm test",
+            "pnpm size:check",
+            "pnpm test:e2e",
+            "pnpm test:pack",
+            "pnpm docs:build"
+          ]
+        },
+        {
+          "name": "ledger",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734123227",
+          "completedAt": "2026-11-30T08:51:58Z",
+          "commands": [
+            "node scripts/ledger.mjs --self-test",
+            "node scripts/ledger.mjs check"
+          ]
+        },
+        {
+          "name": "nest-matrix (newest)",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734123278",
+          "completedAt": "2026-11-30T08:53:38Z",
+          "commands": ["node scripts/nest-matrix.mjs --nest newest"]
+        },
+        {
+          "name": "supply-chain",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734123286",
+          "completedAt": "2026-11-30T08:52:18Z",
+          "commands": [
+            "pnpm install --frozen-lockfile",
+            "pnpm secrets:scan",
+            "pnpm audit:licenses"
+          ]
+        },
+        {
+          "name": "pr-policy",
+          "conclusion": "skipped",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049/job/141734125458",
+          "completedAt": "2026-11-30T08:51:50Z",
+          "commands": []
+        }
+      ]
+    },
+    {
+      "workflow": "Services",
+      "id": 46385334995,
+      "attempt": 1,
+      "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385334995",
+      "headSha": "5287fc33a0077f4abb39a1d9df06afb3bf28188a",
+      "conclusion": "success",
+      "updatedAt": "2026-11-30T08:56:27Z",
+      "jobs": [
+        {
+          "name": "redis",
+          "conclusion": "success",
+          "url": "https://github.com/Nestvexa/nestvexa/actions/runs/46385334995/job/141734122417",
+          "completedAt": "2026-11-30T08:56:27Z",
+          "commands": [
+            "pnpm install --frozen-lockfile",
+            "pnpm build",
+            "pnpm exec playwright install --with-deps chromium",
+            "pnpm test:services"
+          ]
+        }
+      ]
+    }
+  ],
+  "validationEvidence": [
+    {
+      "command": "pnpm test",
+      "exitCode": 0,
+      "executedAt": "2026-11-30T10:23:16Z",
+      "run": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049"
+    },
+    {
+      "command": "pnpm test:coverage",
+      "exitCode": 0,
+      "executedAt": "2026-11-30T09:47:06Z",
+      "run": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049"
+    },
+    {
+      "command": "pnpm test:e2e",
+      "exitCode": 0,
+      "executedAt": "2026-11-30T10:23:16Z",
+      "run": "https://github.com/Nestvexa/nestvexa/actions/runs/46385335049"
+    },
+    {
+      "command": "pnpm test:services",
+      "exitCode": 0,
+      "executedAt": "2026-11-30T08:56:27Z",
+      "run": "https://github.com/Nestvexa/nestvexa/actions/runs/46385334995"
+    }
+  ]
+}
