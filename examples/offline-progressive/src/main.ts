@@ -27,6 +27,7 @@ import {
 import {
   consumeFlash,
   csrfToken,
+  pushFlash,
   submitForm,
   verifyCsrf,
 } from '@nestvexa/forms';
@@ -35,6 +36,12 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import session from 'express-session';
+import {
+  NoteRepository,
+  noteInput,
+  noteReplay,
+  offlineActions,
+} from './notes.js';
 import {
   TicketForm,
   TicketRepository,
@@ -45,6 +52,18 @@ import {
 interface SessionRequest {
   session: session.Session & Record<string, unknown>;
   sessionID: string;
+}
+interface NoteRequest extends SessionRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+  readonly body?: unknown;
+}
+interface NoteResponse {
+  set(headers: Readonly<Record<string, string>>): NoteResponse;
+  status(code: number): NoteResponse;
+  json(body: unknown): unknown;
+  redirect(status: number, url: string): unknown;
 }
 const port = Number(process.env['PORT'] ?? 3122);
 const origin = `http://127.0.0.1:${port}`;
@@ -81,7 +100,15 @@ class Pages {
     @Inject(LiveRuntime) private readonly live: LiveRuntime,
     @Inject(HbsEngine) private readonly engine: HbsEngine,
     @Inject(TicketRepository) private readonly tickets: TicketRepository,
+    @Inject(NoteRepository) private readonly notes: NoteRepository,
   ) {}
+  private noteList(request: SessionRequest): Promise<string> {
+    return this.engine.render(
+      'notes',
+      { notes: this.notes.list(ownerOf(request)).map((note) => ({ ...note })) },
+      { layout: false },
+    );
+  }
   private async recent(request: SessionRequest): Promise<string> {
     return this.engine.render(
       'recent',
@@ -108,6 +135,9 @@ class Pages {
       flash: consumeFlash(request),
       form: await this.live.mount(TicketForm, request),
       recent: SafeHtml.trusted(await this.recent(request)),
+      notes: SafeHtml.trusted(await this.noteList(request)),
+      // The browser queues only what this server-rendered list allows.
+      offlineActionsMeta: SafeHtml.trusted(offlineActions.metaTag()),
     };
   }
   /** Fragment for the read-only snapshot region (`loadRegion`). */
@@ -116,6 +146,57 @@ class Pages {
   @Header('Content-Type', 'text/html; charset=utf-8')
   async recentFragment(@Req() request: SessionRequest): Promise<string> {
     return this.recent(request);
+  }
+  /** Fragment that refreshes the notes after a queued note is sent. */
+  @Get('notes/recent')
+  @Header('Cache-Control', 'no-store')
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  async recentNotes(@Req() request: SessionRequest): Promise<string> {
+    return this.noteList(request);
+  }
+  /**
+   * Serves both the offline queue (JSON, at most once per request ID) and a
+   * plain form post without JavaScript (post/redirect/get).
+   */
+  @Post('notes')
+  async saveNote(@Req() request: NoteRequest, @Res() response: NoteResponse) {
+    const from = request.headers['origin'];
+    if (
+      (typeof from === 'string' && !allowedOrigins.includes(from)) ||
+      // The form field, or the header the offline queue sends.
+      !verifyCsrf(request, { header: 'x-nestvexa-csrf' })
+    )
+      throw new ForbiddenException();
+    const owner = ownerOf(request);
+    const result = await noteReplay.run(
+      {
+        method: request.method,
+        path: request.path,
+        headers: request.headers,
+        scope: draftScope(draftSecret, owner),
+        body: request.body,
+      },
+      () => {
+        const input = noteInput.safeParse(request.body);
+        if (!input.success)
+          return { status: 422, body: { error: { code: 'VALIDATION' } } };
+        return {
+          status: 201,
+          body: { id: this.notes.add(owner, input.data.text).id },
+        };
+      },
+    );
+    if (result.outcome === 'passthrough') {
+      pushFlash(
+        request,
+        result.status === 201
+          ? 'Note saved.'
+          : 'Enter a note of 1 to 200 characters.',
+      );
+      response.redirect(303, '/');
+      return;
+    }
+    response.set(result.headers).status(result.status).json(result.body);
   }
   /** Native POST used when JavaScript is unavailable; Live forms never reach it. */
   @Post('tickets')
@@ -142,6 +223,7 @@ class Pages {
   ) {
     if (!verifyCsrf(request)) throw new ForbiddenException();
     this.tickets.clear(ownerOf(request));
+    this.notes.clear(ownerOf(request));
     // Defense in depth only; the page clears drafts through data-nv-logout.
     response.setHeader(clearSiteDataHeader.name, clearSiteDataHeader.value);
     await new Promise<void>((resolve, reject) =>
@@ -201,6 +283,7 @@ class TicketsModule {}
     ),
   ],
   controllers: [Pages],
+  providers: [NoteRepository],
 })
 class AppModule {}
 
