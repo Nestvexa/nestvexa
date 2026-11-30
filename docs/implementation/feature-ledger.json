@@ -4032,16 +4032,11 @@
         "examples/starter-hbs/views/layouts/main.hbs"
       ],
       "securityNotes": "HBS uses trusted templates/helpers, escaped normal interpolation and model/path checks. Complete theme/namespace/precompile/live integration and cross-platform acceptance remain pending.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check",
-          "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "\"Reusable component\" is not proven for Handlebars, the default engine: no test found passes its own values to a reusable partial. Add a test that uses one partial twice with different values and checks that a hostile value is escaped."
+      ]
     },
     {
       "sourceKey": "16d2bd2fb7a3ba65bfc49e08b4e8b63d8ae8ce916b3f5fa2af4f09394260ebd8",
