@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
+  admin,
   settle,
   starterLive,
   targets,
@@ -150,4 +151,26 @@ test('the reflow probe reports overflow and clipping when they exist', async ({
   expect(result.offenders.join('\n')).toContain(
     'clipped: button#probe-clipped',
   );
+});
+
+test('the UI kit file upload shrinks below the intrinsic width of its input', async ({
+  page,
+}) => {
+  // A file input's intrinsic width differs per engine (WebKit on Linux is
+  // wider than 288 px). At 200 CSS px every engine's input is wider than the
+  // content box, so the field must shrink rather than size to its input.
+  await page.setViewportSize({ width: 200, height: 400 });
+  await page.goto(admin + '/admin/kit');
+  await settle(page);
+  const overflowing = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth;
+    return [
+      ...document.querySelectorAll(
+        '.nv-upload__label, .nv-upload__hint, .nv-upload__input',
+      ),
+    ]
+      .filter((element) => element.getBoundingClientRect().right > viewport + 1)
+      .map((element) => element.className);
+  });
+  expect(overflowing).toEqual([]);
 });

@@ -894,6 +894,43 @@ describe.each(selected)(
         plain: boolean;
         count: number;
       };
+      // Counterexample from CI (seed -1575300196): a well-formed reply whose
+      // html field was replaced by whitespace must apply exactly as sent; the
+      // oracle used to compare against the generated fragment instead.
+      const whitespaceReply: Spec[] = [
+        {
+          transport: { kind: 'ok' },
+          mutation: { kind: 'replace', field: 'html', value: ' ' },
+          count: 0,
+          html: '',
+          plain: false,
+        },
+        {
+          transport: { kind: 'contentType', value: 'text/html' },
+          mutation: { kind: 'requestId', variant: 0 },
+          count: 0,
+          html: '',
+          plain: false,
+        },
+      ];
+      // A second CI counterexample of the same oracle bug: the generated
+      // fragment was "\u0001" but the reply sent an empty html string.
+      const emptiedReply: Spec[] = [
+        {
+          transport: { kind: 'ok' },
+          mutation: { kind: 'replace', field: 'html', value: '' },
+          count: 0,
+          html: '\u0001',
+          plain: true,
+        },
+        {
+          transport: { kind: 'ok' },
+          mutation: { kind: 'none' },
+          count: 0,
+          html: '',
+          plain: false,
+        },
+      ];
       await fc.assert(
         fc.asyncProperty(
           fc.array(
@@ -934,7 +971,8 @@ describe.each(selected)(
                   snapshot: unknown;
                   revision: unknown;
                   count: unknown;
-                } = { snapshot: null, revision: null, count: null };
+                  html: unknown;
+                } = { snapshot: null, revision: null, count: null, html: null };
                 const reported: string[] = [];
                 const fetchStub = async (
                   _url: RequestInfo | URL,
@@ -1091,6 +1129,9 @@ describe.each(selected)(
                       state && typeof state === 'object'
                         ? Reflect.get(state, 'count')
                         : undefined,
+                    // A mutation may replace the generated fragment, so the
+                    // oracle judges the markup that was actually sent.
+                    html: envelope['html'],
                   };
                   const headers: Record<string, string> = {
                     'content-type': 'application/json; charset=utf-8',
@@ -1162,7 +1203,9 @@ describe.each(selected)(
                 } catch (error) {
                   outcome = window.nvCode(error);
                 }
-                const template = window.nvParse(spec.html);
+                const template = window.nvParse(
+                  typeof sent.html === 'string' ? sent.html : spec.html,
+                );
                 const after = {
                   html: root.innerHTML,
                   snapshot: root.getAttribute('data-nv-snapshot'),
@@ -1237,7 +1280,7 @@ describe.each(selected)(
             await expectQuietPage();
           },
         ),
-        propertyRuns(30),
+        { ...propertyRuns(30), examples: [[whitespaceReply], [emptiedReply]] },
       );
     });
 

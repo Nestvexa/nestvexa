@@ -690,8 +690,16 @@
 .nv-date,
 .nv-upload {
   display: grid;
+  /* One track that may shrink below its content's minimum width: a file
+     input's intrinsic width (WebKit's button plus "no file selected" text)
+     would otherwise widen the track, and the label and hint with it, past a
+     320 CSS px viewport. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   max-inline-size: 28rem;
+}
+.nv-upload__input {
+  max-inline-size: 100%;
 }
 .nv-date__input,
 .nv-table-search__input,
