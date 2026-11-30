@@ -52,7 +52,7 @@ jobs:
         run: node scripts/flaky-check.mjs --mode=report
       - run: pnpm test:pack
       - run: pnpm docs:build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: evidence-${{ matrix.os }}-${{ matrix.node }}
@@ -81,7 +81,7 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/nest-matrix.mjs --nest ${{ matrix.nest }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: nest-matrix-${{ matrix.nest }}
@@ -109,7 +109,7 @@ jobs:
       - uses: trufflesecurity/trufflehog@ea68ca03c865c5f324e86e849ced20ed3cf9dbbb # v3.99.8
         with:
           extra_args: --results=verified,unknown
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: supply-chain-reports
