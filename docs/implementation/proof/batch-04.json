@@ -1,0 +1,1879 @@
+{
+  "reviewedCommit": "1bf56b7bc249e76f842ae926360425d7a258a929",
+  "evidence": "docs/implementation/ci-evidence-5287fc3.json",
+  "note": "Internal review, not an independent one. A script checked that each quote is in the code at the reviewed commit and at the commit with green CI. The script cannot judge whether a quote proves its clause; a second reviewer and the coordinator judged that.",
+  "rows": {
+    "PHASE-086": {
+      "checked": "Read in full: every quoted file, plus client.ts and ssr.ts imports. CI runs the Vitest files with pnpm test or test:coverage, and the browser specs with pnpm test:e2e in Chromium, Firefox and WebKit.",
+      "clauses": [
+        {
+          "clause": "Implement `@nestvexa/react` integration",
+          "why": "mountReactInertiaApp hydrates server markup and otherwise mounts. Pages come only from the registry, so a traversal name and a module without a component are refused. The browser test proves that hydration keeps the server-rendered h1.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/client.ts",
+              "start": 73,
+              "end": 124,
+              "quote": "if (el.hasAttribute('data-server-rendered')) { state.mode = 'hydrate'; state.root = hydrateRoot(el, tree, rootOptions); } else {"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/pages.ts",
+              "start": 36,
+              "end": 45,
+              "quote": "if (!isComponent(component)) throw new PageNotFoundError(name);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/upstream.ts",
+              "start": 10,
+              "end": 15,
+              "quote": "const resolve = createReactPageResolver(registry);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/vite/src/pages.ts",
+              "start": 121,
+              "end": 136,
+              "quote": "const entry = isPageName(name) ? entries.get(name) : undefined;"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/react.md",
+              "start": 49,
+              "end": 51,
+              "quote": "`mountReactInertiaApp` hydrates (`hydrateRoot`) when the server markup carries"
+            },
+            {
+              "kind": "example",
+              "file": "examples/inertia-react/client/app.tsx",
+              "start": 6,
+              "end": 13,
+              "quote": "void mountReactInertiaApp({ pages, layout, title,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/react-adapter.test.ts",
+              "start": 43,
+              "end": 49,
+              "quote": "await expect(resolve('../../server/main')).rejects.toBeInstanceOf( PageNotFoundError, ); await expect(resolve('Bad')).rejects.toBeInstanceOf(PageNotFoundError);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 154,
+              "end": 163,
+              "quote": "heading === document.querySelector('#app h1') ); }); expect(adopted).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react.spec.ts",
+              "start": 16,
+              "end": 23,
+              "quote": "defineFrameworkSuite({ framework: 'React', base });"
+            }
+          ]
+        },
+        {
+          "clause": "using official `@inertiajs/react`",
+          "why": "The client calls createInertiaApp from @inertiajs/react, and the SSR render function uses its server path. The test runs the built SSR bundle with a </script> payload, and checks that the payload is escaped in both the page JSON and the markup. An unknown component and a page that throws are rejected.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/client.ts",
+              "start": 1,
+              "end": 1,
+              "quote": "import { createInertiaApp } from '@inertiajs/react';"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/client.ts",
+              "start": 88,
+              "end": 96,
+              "quote": "await createInertiaApp({ id: options.id ?? 'app', resolve: upstreamResolver(options.pages),"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/ssr.ts",
+              "start": 2,
+              "end": 3,
+              "quote": "import { createInertiaApp } from '@inertiajs/react'; import createServer from '@inertiajs/react/server';"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/ssr.ts",
+              "start": 43,
+              "end": 65,
+              "quote": "return (await pending)(upstreamPage(page), renderToString);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/react-adapter.test.ts",
+              "start": 66,
+              "end": 73,
+              "quote": "expect(result.body).toContain('\\\\u003c\\\\/script>\\\\u003cscript>alert(1)'); expect(result.body).toContain( '<h1>&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;</h1>', ); expect(result.body).not.toContain('<script>alert(1)');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/react-adapter.test.ts",
+              "start": 78,
+              "end": 81,
+              "quote": "await expect(render(pageObject('Admin/Secret'))).rejects.toMatchObject({ name: 'PageNotFoundError', }); await expect(render(pageObject('Broken'))).rejects.toThrow('boom');"
+            }
+          ]
+        }
+      ]
+    },
+    "PHASE-087": {
+      "checked": "Read in full: every quoted file except docs/guides/vite.md, where lines 1-140 and 200-222 were read this session with lines up to 220 characters; the earlier full read of it was not repeated. CI runs the Vitest files with pnpm test or test:coverage, and the browser specs with pnpm test:e2e in Chromium, Firefox and WebKit.",
+      "clauses": [
+        {
+          "clause": "Vite dev/hot reload",
+          "why": "The dev server runs Vite as middleware and refuses to start in production. The browser test edits a page on disk, then checks that it updates without a reload and that the next server render contains the edit. vite-dev.test.ts checks the production refusal.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/vite/src/dev.ts",
+              "start": 74,
+              "end": 134,
+              "quote": "process.env['NODE_ENV'] === 'production' && options.allowInProduction !== true"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/vite.md",
+              "start": 203,
+              "end": 215,
+              "quote": "`ssrLoadModule`). `tests/browser/hmr-fixture.mjs` starts each one from a"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-hmr.spec.ts",
+              "start": 110,
+              "end": 118,
+              "quote": "await expect(page.getByTestId('hmr-marker')).toHaveText(marker, { timeout: 60_000, });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-hmr.spec.ts",
+              "start": 114,
+              "end": 118,
+              "quote": "expect( await page.evaluate( () => (window as unknown as { nvHmrProbe?: string }).nvHmrProbe, ), ).toBe('kept');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-hmr.spec.ts",
+              "start": 122,
+              "end": 123,
+              "quote": "const html = await (await request.get(`${root.url}/`)).text(); expect(html).toContain(marker);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-dev.test.ts",
+              "start": 29,
+              "end": 31,
+              "quote": "await expect( createViteDevServer({ root: tmpdir(), loadVite: async () => ({}) }), ).rejects.toThrow(/disabled when NODE_ENV=production/);"
+            }
+          ]
+        },
+        {
+          "clause": "code splitting",
+          "why": "The page glob is lazy, and dynamic imports are never preloaded. The test checks that a split page is not among the preloads.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/setup.ts",
+              "start": 8,
+              "end": 15,
+              "quote": "import.meta.glob<ReactPageModule>('./pages/**/*.tsx'),"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/vite/src/manifest.ts",
+              "start": 196,
+              "end": 207,
+              "quote": "for (const imported of chunk.imports ?? []) visit(imported, false);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 104,
+              "end": 107,
+              "quote": "const assets = resolveEntryAssets(manifest, ['client/app.tsx']); expect(assets.preloads.join()).not.toContain('Home');"
+            }
+          ]
+        },
+        {
+          "clause": "SSR and hydration build",
+          "why": "One config builds the client and the SSR bundle. The tests check that browser-only code stays out of the SSR bundle, that it renders in plain Node, and that hydration keeps the server-rendered h1.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/vite.config.ts",
+              "start": 7,
+              "end": 19,
+              "quote": "? { outDir: 'dist/ssr', emptyOutDir: true, sourcemap: true }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/ssr.ts",
+              "start": 43,
+              "end": 65,
+              "quote": "return (await pending)(upstreamPage(page), renderToString);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/client.ts",
+              "start": 106,
+              "end": 116,
+              "quote": "if (el.hasAttribute('data-server-rendered')) { state.mode = 'hydrate';"
+            },
+            {
+              "kind": "example",
+              "file": "examples/inertia-react/README.md",
+              "start": 35,
+              "end": 43,
+              "quote": "pnpm --filter @nestvexa/example-inertia-react start:ssr # SSR on 127.0.0.1:13716"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 180,
+              "end": 182,
+              "quote": "expect( [...imported].filter((name) => adapter.browserOnly.test(name)), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 183,
+              "end": 191,
+              "quote": "expect( [...inlined].filter((path) => path.endsWith(adapter.clientModule)), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 224,
+              "end": 225,
+              "quote": "expect(result.body).toContain(adapter.greeting); expect(result.body).toContain('data-server-rendered=\"true\"');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 154,
+              "end": 163,
+              "quote": "heading === document.querySelector('#app h1') ); }); expect(adopted).toBe(true);"
+            }
+          ]
+        },
+        {
+          "clause": "manifest injection",
+          "why": "Asset tags come from a validated manifest. Paths with traversal, schemes or quotes are rejected, and startup fails if the manifest is missing.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/vite/src/manifest.ts",
+              "start": 70,
+              "end": 110,
+              "quote": "if (typeof file !== 'string' || !isSafeOutputPath(file)) throw new ViteConfigurationError("
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/vite/src/assets.ts",
+              "start": 153,
+              "end": 164,
+              "quote": "loaded = readViteManifest(app.manifest); assets = withIntegrity("
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 67,
+              "end": 81,
+              "quote": "])('rejects %s', (_label, value) => { expect(() => parseViteManifest(value)).toThrow(ViteConfigurationError); });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 92,
+              "end": 101,
+              "quote": "expect(resolveEntryAssets(manifest, ['client/app.tsx'], '/build/')).toEqual( { scripts: ['/build/assets/app-B9xk2Q_a.js'], preloads: ['/build/assets/vendor-C1a2b3c4.js'], styles: [ '/build/assets/vendor-H8i9j0k1.css', '/build/assets/app-D4e5f6g7.css', ], }, );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 214,
+              "end": 216,
+              "quote": "expect(assets.tags('react', { nonce: 'n0nce-value' })).toContain( '<script type=\"module\" src=\"/build/react/assets/app-B9xk2Q_a.js\" nonce=\"n0nce-value\"></script>', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 242,
+              "end": 252,
+              "quote": "expect( () => new ViteAssets({ apps: { a: { entries: ['client/app.tsx'], manifest: join(directory, 'missing.json'), }, }, }), ).toThrow(/Vite manifest not found .*run `vite build`/);"
+            }
+          ]
+        },
+        {
+          "clause": "CSP",
+          "why": "Each request gets a fresh random nonce, used in the policy header and on scripts, preloads and the csp-nonce tag. Bad nonces are refused. The browser test finds no CSP violations during hydration.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/vite/src/csp.ts",
+              "start": 69,
+              "end": 74,
+              "quote": "const nonce = randomBytes(bytes).toString('base64'); nonces.set(request, nonce);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/vite/src/tags.ts",
+              "start": 19,
+              "end": 48,
+              "quote": ": ` nonce=${attribute(assertNonce(options.nonce))}`;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 449,
+              "end": 459,
+              "quote": "expect(headers['Content-Security-Policy']).toBe( defaultCspDirectives(nonce ?? ''), );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 457,
+              "end": 460,
+              "quote": "expect(new Set(seen).size).toBe(3); expect(cspNonce({})).toBeUndefined();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 161,
+              "end": 166,
+              "quote": "expect(renderAssetTags(assets, { nonce: 'abcDEF123+/=' })).toBe( '<meta property=\"csp-nonce\" nonce=\"abcDEF123+/=\">' + '<link rel=\"stylesheet\" href=\"/build/assets/app.css\">' + '<link rel=\"modulepreload\" href=\"https://cdn.test/a&amp;b/vendor.js\" nonce=\"abcDEF123+/=\">' + '<script type=\"module\" src=\"/build/assets/app.js\" nonce=\"abcDEF123+/=\"></script>', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-manifest.test.ts",
+              "start": 178,
+              "end": 180,
+              "quote": "expect(() => renderAssetTags(assets, { nonce })).toThrow( ViteConfigurationError, );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 169,
+              "end": 171,
+              "quote": "expect(observed.errors).toEqual([]); expect(observed.console).toEqual([]); expect(await cspViolations(page)).toEqual([]);"
+            }
+          ]
+        },
+        {
+          "clause": "error boundaries",
+          "why": "React cannot use an error boundary during SSR, so a page that throws falls back to an empty root, or returns 500 in strict mode. In the browser, the boundary shows its fallback. The layout passes the page URL as resetKey, and the test checks that the alert goes away after the next visit.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/react/src/boundary.ts",
+              "start": 49,
+              "end": 82,
+              "quote": ": { error: undefined, failed: false, resetKey: props.resetKey };"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/react.md",
+              "start": 166,
+              "end": 171,
+              "quote": "render rejects and fallback mode takes over."
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/layouts/AppLayout.tsx",
+              "start": 46,
+              "end": 56,
+              "quote": "<ErrorBoundary resetKey={page.url} fallback={ <div role=\"alert\" className=\"error\">"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 368,
+              "end": 370,
+              "quote": "await expect(page.getByRole('alert')).toContainText( 'Something went wrong', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 374,
+              "end": 377,
+              "quote": "await nav.getByRole('link', { name: 'Home' }).click(); await expect(page.getByRole('heading', { name: greeting })).toBeVisible(); await expect(page.getByRole('alert')).toHaveCount(0); expect(await sameDocument(page)).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/react-adapter.test.ts",
+              "start": 155,
+              "end": 158,
+              "quote": "const broken = await fetch(`${fallback}/broken`); expect(broken.status).toBe(200); expect(await broken.text()).toContain('<div id=\"app\"></div>'); expect((await fetch(`${strict}/broken`)).status).toBe(500);"
+            }
+          ]
+        }
+      ]
+    },
+    "PHASE-088": {
+      "checked": "Read in full: every quoted file. Not quoted because no clause needs them: documents.ts and the forms-uploads suite. CI runs the Vitest files with pnpm test or test:coverage, and the browser specs with pnpm test:e2e in Chromium, Firefox and WebKit.",
+      "clauses": [
+        {
+          "clause": "React starter app with nested layout",
+          "why": "Users pages nest UsersLayout inside AppLayout. The test checks that the nested Users navigation appears, and that following links across pages keeps the same AppLayout instance.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/setup.ts",
+              "start": 17,
+              "end": 20,
+              "quote": "return name.startsWith('Users/') ? [AppLayout, UsersLayout] : AppLayout;"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/react.md",
+              "start": 32,
+              "end": 34,
+              "quote": "returned by `layout` are persistent (state survives visits) and may be nested."
+            },
+            {
+              "kind": "example",
+              "file": "examples/inertia-react/README.md",
+              "start": 7,
+              "end": 12,
+              "quote": "Features: persistent nested layouts (`AppLayout` > `UsersLayout`), `<Link>`"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 193,
+              "end": 195,
+              "quote": "await expect( page.getByRole('navigation', { name: 'Users' }), ).toBeVisible();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 199,
+              "end": 200,
+              "quote": "expect(await sameDocument(page)).toBe(true); expect(await main.getAttribute('data-layout-instance')).toBe(instance);"
+            }
+          ]
+        },
+        {
+          "clause": "link/navigation",
+          "why": "The navigation uses the official Link. The test checks that the visits are Inertia requests, the document stays the same, and Back works.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/layouts/AppLayout.tsx",
+              "start": 32,
+              "end": 38,
+              "quote": "<Link href=\"/users\">Users</Link> <Link href=\"/uploads\">Uploads</Link>"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 201,
+              "end": 203,
+              "quote": "expect( requests.map((request) => new URL(request.url()).pathname), ).toEqual(expect.arrayContaining(['/users', '/users/2']));"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 199,
+              "end": 200,
+              "quote": "expect(await sameDocument(page)).toBe(true); expect(await main.getAttribute('data-layout-instance')).toBe(instance);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 208,
+              "end": 210,
+              "quote": "await page.goBack(); await expect(page.getByRole('heading', { name: greeting })).toBeVisible(); expect(await sameDocument(page)).toBe(true);"
+            }
+          ]
+        },
+        {
+          "clause": "forms",
+          "why": "The form uses the official useForm. The test checks that the post carries the XSRF token, and that a valid submit redirects with a one-time flash. The XSRF guard refuses a post without the token, and the test checks for 403.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/pages/Users/Create.tsx",
+              "start": 3,
+              "end": 15,
+              "quote": "const form = useForm({ name: '', email: '' });"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/src/main.ts",
+              "start": 152,
+              "end": 169,
+              "quote": "if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw new ForbiddenException('CSRF token mismatch');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 260,
+              "end": 261,
+              "quote": "const rejected = await submit; expect(rejected.request().headers()['x-xsrf-token']).toBeTruthy();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 277,
+              "end": 282,
+              "quote": "await expect(page).toHaveURL(`${base}/users`); await expect(page.getByTestId('flash')).toHaveText( `User ${name} created`, ); await expect(page.getByRole('link', { name })).toHaveCount(1); expect(await sameDocument(page)).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 288,
+              "end": 289,
+              "quote": "await expect(page.getByRole('heading', { name: greeting })).toBeVisible(); await expect(page.getByTestId('flash')).toHaveCount(0);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 296,
+              "end": 305,
+              "quote": "return response.status; }); expect(status).toBe(403);"
+            }
+          ]
+        },
+        {
+          "clause": "validation",
+          "why": "The server collects field errors and throws InertiaValidationException. The test checks both messages and aria-invalid, and that the page stays on the form.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/src/main.ts",
+              "start": 180,
+              "end": 191,
+              "quote": "if (Object.keys(errors).length) throw new InertiaValidationException(errors);"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/react.md",
+              "start": 80,
+              "end": 84,
+              "quote": "Use `useForm` and post to Nest; throw `InertiaValidationException({ field:"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 262,
+              "end": 272,
+              "quote": "await expect(page.locator('#name-error')).toHaveText( 'The name field is required.', ); await expect(page.locator('#email-error')).toHaveText( 'The email must be a valid email address.', ); await expect(page.getByLabel('Name')).toHaveAttribute( 'aria-invalid', 'true', ); await expect(page).toHaveURL(`${base}/users/create`);"
+            }
+          ]
+        },
+        {
+          "clause": "partial reloads",
+          "why": "The page asks only for extra. The test checks that the reply contains only errors and extra, and that the visit counter is unchanged.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/pages/Home.tsx",
+              "start": 26,
+              "end": 29,
+              "quote": "<button type=\"button\" onClick={() => router.reload({ only: ['extra'] })}>"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/src/main.ts",
+              "start": 206,
+              "end": 219,
+              "quote": "extra: optional( () => `Loaded by a partial reload at visit ${request.session.visits}`, ),"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/inertia.md",
+              "start": 62,
+              "end": 79,
+              "quote": "| `optional()` | skipped, not announced | when selected |"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 234,
+              "end": 235,
+              "quote": "expect(Object.keys(body.props).sort()).toEqual(['errors', 'extra']);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 236,
+              "end": 239,
+              "quote": "await expect(page.getByTestId('extra')).toHaveText( /Loaded by a partial reload/, ); await expect(page.getByTestId('visits')).toHaveText(visits ?? '');"
+            }
+          ]
+        },
+        {
+          "clause": "shared props",
+          "why": "share() supplies appName and framework. During an instant visit, the test holds back the server reply and checks that the shared appName is still shown.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/src/main.ts",
+              "start": 303,
+              "end": 323,
+              "quote": "share: () => ({ appName: 'Nestvexa Inertia', framework: 'React' }),"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/layouts/AppLayout.tsx",
+              "start": 23,
+              "end": 31,
+              "quote": "{page.props.appName} · {page.props.framework}"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react-features.spec.ts",
+              "start": 75,
+              "end": 83,
+              "quote": "await wait(page.getByRole('heading', { name: 'Slow page' })).toBeVisible();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react-features.spec.ts",
+              "start": 81,
+              "end": 83,
+              "quote": "await expect(page.getByTestId('app-name')).toContainText( 'Nestvexa Inertia', );"
+            }
+          ]
+        },
+        {
+          "clause": "deferred props",
+          "why": "The server defers stats, the resolver leaves deferred props out of the first page, and the page shows a fallback until the value arrives. The test checks that stats arrives, and that the page component named by the request is Home. inertiaRequests() records only requests with X-Inertia: true, so this is a separate XHR from the page's script, not the document request. A script in the page can send it only after the document starts loading, but the test doesn't check the order or that the first HTML leaves out stats.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/src/main.ts",
+              "start": 208,
+              "end": 219,
+              "quote": "stats: defer(async () => { await new Promise((resolve) => setTimeout(resolve, 300));"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/pages/Home.tsx",
+              "start": 20,
+              "end": 25,
+              "quote": "<Deferred data=\"stats\" fallback={<p data-testid=\"stats\">Loading stats…</p>}"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/inertia/src/resolver.ts",
+              "start": 222,
+              "end": 232,
+              "quote": "if (is.deferrable && !this.#alreadyLoaded(prop, state, path)) this.#collectDeferred(state, path);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 151,
+              "end": 153,
+              "quote": "await expect(page.getByTestId('stats')).toHaveText(/^Users: \\d+$/, { timeout: 15000, });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 164,
+              "end": 167,
+              "quote": "const deferred = requests.find( (request) => request.headers()['x-inertia-partial-data'] === 'stats', ); expect(deferred?.headers()['x-inertia-partial-component']).toBe('Home');"
+            }
+          ]
+        },
+        {
+          "clause": "uploads",
+          "why": "The upload page submits a multipart useForm request, and the server checks the file type and size. The test checks the missing-file and refused-type errors, and the stored file.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/pages/Files/Upload.tsx",
+              "start": 9,
+              "end": 23,
+              "quote": "form.submit({ forceFormData: true, onSuccess: () => form.reset(),"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/src/main.ts",
+              "start": 80,
+              "end": 92,
+              "quote": "return { document: 'Only plain text and PNG files are accepted.' };"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react.spec.ts",
+              "start": 35,
+              "end": 36,
+              "quote": "await expect(page.getByRole('alert')).toHaveText('Choose a file.');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react.spec.ts",
+              "start": 43,
+              "end": 45,
+              "quote": "await expect(page.getByRole('alert')).toHaveText( 'Only plain text and PNG files are accepted.', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react.spec.ts",
+              "start": 57,
+              "end": 59,
+              "quote": "expect((await upload).headers()['content-type']).toContain( 'multipart/form-data', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react.spec.ts",
+              "start": 60,
+              "end": 65,
+              "quote": "await expect(page.getByTestId('flash')).toHaveText(`Uploaded ${name}`); await expect( page .getByRole('list', { name: 'Uploaded files' }) .getByText(`${name} (21 bytes, text/plain)`), ).toBeVisible();"
+            }
+          ]
+        },
+        {
+          "clause": "optimistic UI",
+          "why": "The page shows the new todo while the request is pending. The test holds the request back and checks the pending item, then checks that a todo the server rejects is rolled back and its error appears.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/pages/Features/Todos.tsx",
+              "start": 10,
+              "end": 25,
+              "quote": "optimistic: (props) => ({ todos: [ ...(props['todos'] as TodosProps['todos']), { id: -1, title, pending: true },"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/src/features.ts",
+              "start": 230,
+              "end": 244,
+              "quote": "throw new InertiaValidationException({ title: 'The server rejected this todo.', });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react-features.spec.ts",
+              "start": 349,
+              "end": 353,
+              "quote": "await wait(todos.filter({ hasText: title })).toHaveAttribute( 'data-pending', 'true', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react-features.spec.ts",
+              "start": 366,
+              "end": 372,
+              "quote": "await wait(page.locator('#title-error')).toHaveText( 'The server rejected this todo.', ); await expect(todos.filter({ hasText: 'fail' })).toHaveCount(0); await expect(todos).toHaveCount(before);"
+            }
+          ]
+        },
+        {
+          "clause": "using official patterns",
+          "why": "The pages import Link, useForm, router and Deferred from the official @inertiajs/react. The manual-visit test checks that router.visit, router.post and a Link post produce the expected requests, with the XSRF header on both posts.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/pages/Home.tsx",
+              "start": 1,
+              "end": 1,
+              "quote": "import { Deferred, Head, Link, router } from '@inertiajs/react';"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-react/client/pages/Users/Create.tsx",
+              "start": 1,
+              "end": 1,
+              "quote": "import { Head, useForm } from '@inertiajs/react';"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react-features.spec.ts",
+              "start": 95,
+              "end": 97,
+              "quote": "await wait(page.getByTestId('from')).toHaveText('Reached via router.visit'); await expect(page).toHaveURL(`${base}/features/target?from=router.visit`);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-react-features.spec.ts",
+              "start": 104,
+              "end": 110,
+              "quote": "expect(posts.map(path)).toEqual(['/features/ping', '/features/ping']); expect(posts.map((request) => request.postDataJSON())).toEqual([ { source: 'router.post' }, { source: 'link.post' }, ]); for (const post of posts) expect(post.headers()['x-xsrf-token']).toBeTruthy();"
+            }
+          ]
+        }
+      ]
+    },
+    "PHASE-096": {
+      "checked": "Read in full: every quoted file except examples/inertia-vue/src/main.ts, where only lines 148-235 were read: validateUser, all page handlers and the redirect. CI runs the Vitest files with pnpm test or test:coverage, and the browser specs with pnpm test:e2e in Chromium, Firefox and WebKit.",
+      "clauses": [
+        {
+          "clause": "Test SSR hydration",
+          "why": "The client uses createSSRApp when the server marked the root, and SSR creates a fresh app for each render. The test checks the server HTML, that hydration keeps the same h1, and that there are no page, console or CSP errors. The Vite config keeps hydration mismatch details in the production build.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/vue/src/client.ts",
+              "start": 82,
+              "end": 97,
+              "quote": "const hydrate = el.hasAttribute('data-server-rendered'); const app = (hydrate ? createSSRApp : createApp)({"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/vue/src/ssr.ts",
+              "start": 48,
+              "end": 89,
+              "quote": "const failure = failures.get(app); if (failure) throw failure.error;"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-vue/vite.config.ts",
+              "start": 8,
+              "end": 12,
+              "quote": "plugins: [vue({ features: { prodHydrationMismatchDetails: true } })],"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/vue.md",
+              "start": 37,
+              "end": 39,
+              "quote": "The client uses `createSSRApp` + `mount` (hydration) when the root has"
+            },
+            {
+              "kind": "example",
+              "file": "examples/inertia-vue/README.md",
+              "start": 3,
+              "end": 9,
+              "quote": "client through `@nestvexa/vue`, a Vite 8 production build (`vue-tsc` checked)"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 120,
+              "end": 121,
+              "quote": "expect(html).toContain('data-server-rendered=\"true\"'); expect(html).toMatch(new RegExp(`<h1[^>]*>${escape(greeting)}</h1>`));"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 154,
+              "end": 163,
+              "quote": "heading === document.querySelector('#app h1') ); }); expect(adopted).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 169,
+              "end": 171,
+              "quote": "expect(observed.errors).toEqual([]); expect(observed.console).toEqual([]); expect(await cspViolations(page)).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-vue.spec.ts",
+              "start": 18,
+              "end": 25,
+              "quote": "defineFrameworkSuite({ framework: 'Vue', base });"
+            }
+          ]
+        },
+        {
+          "clause": "prod build",
+          "why": "Vite builds the client and the SSR bundle. Each module must be bundled once with one Vue runtime and no other framework, and browser-only code must stay out of the SSR bundle.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-vue/vite.config.ts",
+              "start": 13,
+              "end": 21,
+              "quote": "outDir: 'dist/client', emptyOutDir: true, manifest: true,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 163,
+              "end": 164,
+              "quote": "const duplicated = [...owners].filter(([, chunks]) => chunks.length > 1); expect(duplicated.map(([path]) => path)).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 165,
+              "end": 168,
+              "quote": "expect(multiVersion.map(([name]) => name)).toEqual([]); expect(versions.get(adapter.runtime)?.size).toBe(1); expect(versions.get('@inertiajs/core')?.size).toBe(1);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 169,
+              "end": 171,
+              "quote": "expect( [...versions.keys()].filter((name) => adapter.foreign.test(name)), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 180,
+              "end": 182,
+              "quote": "expect( [...imported].filter((name) => adapter.browserOnly.test(name)), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 183,
+              "end": 191,
+              "quote": "expect( [...inlined].filter((path) => path.endsWith(adapter.clientModule)), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 38,
+              "end": 46,
+              "quote": "name: 'vue', example: 'examples/inertia-vue', runtime: '@vue/runtime-core',"
+            }
+          ]
+        },
+        {
+          "clause": "form",
+          "why": "The form uses useForm, and the server validates each field. The test checks the XSRF header on the post and both field errors.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-vue/client/pages/Users/Create.vue",
+              "start": 1,
+              "end": 14,
+              "quote": "const form = useForm({ name: '', email: '' }); function submit(): void { form.post('/users');"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-vue/src/main.ts",
+              "start": 152,
+              "end": 163,
+              "quote": "if (Object.keys(errors).length) throw new InertiaValidationException(errors);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 260,
+              "end": 261,
+              "quote": "const rejected = await submit; expect(rejected.request().headers()['x-xsrf-token']).toBeTruthy();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 262,
+              "end": 272,
+              "quote": "await expect(page.locator('#name-error')).toHaveText( 'The name field is required.', ); await expect(page.locator('#email-error')).toHaveText( 'The email must be a valid email address.', ); await expect(page.getByLabel('Name')).toHaveAttribute( 'aria-invalid', 'true', ); await expect(page).toHaveURL(`${base}/users/create`);"
+            }
+          ]
+        },
+        {
+          "clause": "partial props",
+          "why": "The button reloads only extra, which the server marks optional. The test checks that the reply contains only errors and extra.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-vue/client/pages/Home.vue",
+              "start": 7,
+              "end": 9,
+              "quote": "function loadExtra(): void { router.reload({ only: ['extra'] });"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-vue/src/main.ts",
+              "start": 180,
+              "end": 191,
+              "quote": "extra: optional( () => `Loaded by a partial reload at visit ${request.session.visits}`, ),"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 234,
+              "end": 235,
+              "quote": "expect(Object.keys(body.props).sort()).toEqual(['errors', 'extra']);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 236,
+              "end": 239,
+              "quote": "await expect(page.getByTestId('extra')).toHaveText( /Loaded by a partial reload/, ); await expect(page.getByTestId('visits')).toHaveText(visits ?? '');"
+            }
+          ]
+        },
+        {
+          "clause": "redirect",
+          "why": "A valid post redirects to /users. The test checks the URL, the flash message and that the document stays the same.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-vue/src/main.ts",
+              "start": 216,
+              "end": 222,
+              "quote": "this.inertia.flash(request, 'success', `User ${name} created`); return redirect('/users');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 277,
+              "end": 282,
+              "quote": "await expect(page).toHaveURL(`${base}/users`); await expect(page.getByTestId('flash')).toHaveText( `User ${name} created`, ); await expect(page.getByRole('link', { name })).toHaveCount(1); expect(await sameDocument(page)).toBe(true);"
+            }
+          ]
+        },
+        {
+          "clause": "browser navigation",
+          "why": "The test follows links to a list page and a user page, then goes Back twice in the same document. With SSR turned off, the same build mounts and follows links too.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-vue/client/pages/Home.vue",
+              "start": 28,
+              "end": 28,
+              "quote": "<p><Link href=\"/users/create\">Create a user</Link></p>"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 201,
+              "end": 203,
+              "quote": "expect( requests.map((request) => new URL(request.url()).pathname), ).toEqual(expect.arrayContaining(['/users', '/users/2']));"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 208,
+              "end": 210,
+              "quote": "await page.goBack(); await expect(page.getByRole('heading', { name: greeting })).toBeVisible(); expect(await sameDocument(page)).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-feature-smoke.ts",
+              "start": 139,
+              "end": 142,
+              "quote": "expect(html).not.toContain('data-server-rendered'); expect(html).toContain('<div id=\"app\"></div>'); expect(html.match(/<script data-page=\"app\"/g)).toHaveLength(1);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-feature-smoke.ts",
+              "start": 156,
+              "end": 158,
+              "quote": "await wait( page.getByRole('heading', { name: 'Users', exact: true }), ).toBeVisible();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-vue.spec.ts",
+              "start": 25,
+              "end": 25,
+              "quote": "defineClientOnlySuite({ framework: 'Vue', base: exampleUrl('VUE_CSR', 3211) });"
+            }
+          ]
+        }
+      ]
+    },
+    "PHASE-099": {
+      "checked": "Read in full: every quoted file, plus packages/vite/src/ssr.ts and tests/frontend-support.ts. CI runs the Vitest files with pnpm test or test:coverage, and the browser specs with pnpm test:e2e in Chromium, Firefox and WebKit.",
+      "clauses": [
+        {
+          "clause": "Implement official Svelte Inertia client",
+          "why": "The app passes in createInertiaApp from @inertiajs/svelte, and any other value is refused. Only registered pages load; the test refuses a traversal name and a module without a component.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/svelte/src/client.ts",
+              "start": 51,
+              "end": 74,
+              "quote": "const create = upstreamCreate(options.createInertiaApp);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/svelte/src/upstream.ts",
+              "start": 49,
+              "end": 57,
+              "quote": "if (typeof create !== 'function') throw new TypeError("
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/svelte/src/pages.ts",
+              "start": 29,
+              "end": 38,
+              "quote": "if (typeof module?.default !== 'function') throw new PageNotFoundError(name);"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/svelte.md",
+              "start": 37,
+              "end": 42,
+              "quote": "`createInertiaApp` is passed in because `@inertiajs/svelte` exposes only the"
+            },
+            {
+              "kind": "example",
+              "file": "examples/inertia-svelte/client/app.ts",
+              "start": 1,
+              "end": 13,
+              "quote": "import { createInertiaApp } from '@inertiajs/svelte'; import { mountSvelteInertiaApp } from '@nestvexa/svelte';"
+            },
+            {
+              "kind": "test",
+              "file": "tests/svelte-adapter.test.ts",
+              "start": 40,
+              "end": 43,
+              "quote": "await expect(resolve('Bad')).rejects.toBeInstanceOf(PageNotFoundError); await expect(resolve('Home/../Bad')).rejects.toBeInstanceOf( PageNotFoundError, );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/svelte-adapter.test.ts",
+              "start": 47,
+              "end": 55,
+              "quote": "expect(() => createSvelteSsrRender({ createInertiaApp: undefined as never, pages, }), ).toThrow(/createInertiaApp from @inertiajs\\/svelte/);"
+            }
+          ]
+        },
+        {
+          "clause": "current Svelte SSR/hydrate API",
+          "why": "SSR uses render from svelte/server. The browser uses Svelte 5 hydrate on server markup, and mount otherwise. The tests check escaped SSR output, rejected render failures, that hydration keeps the server-rendered h1, and the SSR-off mount with hostile props.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/svelte/src/ssr.ts",
+              "start": 34,
+              "end": 56,
+              "quote": "return (await pending)(upstreamPage(page), render);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/svelte/src/client.ts",
+              "start": 75,
+              "end": 85,
+              "quote": "if (el.hasAttribute('data-server-rendered')) { hydrate(App, { target: el, props }); state.mode = 'hydrate';"
+            },
+            {
+              "kind": "test",
+              "file": "tests/svelte-adapter.test.ts",
+              "start": 84,
+              "end": 85,
+              "quote": "expect(result.body).toContain('<div data-server-rendered=\"true\" id=\"app\">'); expect(result.body).toContain('Grace &amp; co</h1>');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/svelte-adapter.test.ts",
+              "start": 90,
+              "end": 93,
+              "quote": "await expect(render(pageObject('Broken'))).rejects.toThrow('boom'); await expect(render(pageObject('Nope'))).rejects.toMatchObject({"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 154,
+              "end": 163,
+              "quote": "heading === document.querySelector('#app h1') ); }); expect(adopted).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-hostile-props.ts",
+              "start": 121,
+              "end": 122,
+              "quote": "expect(await injectedStructure(page)).toEqual([]); expect(await cspViolations(page)).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-hostile-props.ts",
+              "start": 200,
+              "end": 207,
+              "quote": "await page.goto(`${clientOnlyBase}${path}`); await checkRendered(page);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-svelte.spec.ts",
+              "start": 18,
+              "end": 33,
+              "quote": "defineHostilePropsSuite({ framework: 'Svelte', base, clientOnlyBase:"
+            }
+          ]
+        },
+        {
+          "clause": "Vite setup",
+          "why": "The example uses the official Svelte Vite plugin to build the client manifest and SSR bundle. The tests check that each module is bundled once, that there is one Svelte runtime and no other framework, and that browser-only code stays out of the SSR bundle.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/vite.config.ts",
+              "start": 9,
+              "end": 21,
+              "quote": "plugins: [svelte()], build: isSsrBuild ? { outDir: 'dist/ssr', emptyOutDir: true, sourcemap: true }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 163,
+              "end": 164,
+              "quote": "const duplicated = [...owners].filter(([, chunks]) => chunks.length > 1); expect(duplicated.map(([path]) => path)).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 165,
+              "end": 168,
+              "quote": "expect(multiVersion.map(([name]) => name)).toEqual([]); expect(versions.get(adapter.runtime)?.size).toBe(1); expect(versions.get('@inertiajs/core')?.size).toBe(1);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 169,
+              "end": 171,
+              "quote": "expect( [...versions.keys()].filter((name) => adapter.foreign.test(name)), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 180,
+              "end": 182,
+              "quote": "expect( [...imported].filter((name) => adapter.browserOnly.test(name)), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 183,
+              "end": 191,
+              "quote": "expect( [...inlined].filter((path) => path.endsWith(adapter.clientModule)), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/vite-builds.test.ts",
+              "start": 47,
+              "end": 55,
+              "quote": "name: 'svelte', example: 'examples/inertia-svelte', runtime: 'svelte',"
+            }
+          ]
+        }
+      ]
+    },
+    "PHASE-100": {
+      "checked": "Read in full: every quoted file except packages/inertia/src/service.ts, where only lines 440-862 were read; these include versionConflict and the SSR fallback. The Svelte documents.ts is identical to the React copy, which was also read. The interceptor that calls versionConflict was not read, but the browser test proves the result. CI runs the Vitest files with pnpm test or test:coverage, and the browser specs with pnpm test:e2e in Chromium, Firefox and WebKit.",
+      "clauses": [
+        {
+          "clause": "Svelte starter covers navigation",
+          "why": "The layout uses the official Link. The test checks Inertia visits, the same layout instance, the same document, and Back.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/client/layouts/AppLayout.svelte",
+              "start": 22,
+              "end": 33,
+              "quote": "<Link href=\"/\">Home</Link> <Link href=\"/users\">Users</Link>"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/svelte.md",
+              "start": 17,
+              "end": 21,
+              "quote": "Layouts receive the page as the `children` snippet (`{@render children?.()}`)."
+            },
+            {
+              "kind": "example",
+              "file": "examples/inertia-svelte/README.md",
+              "start": 8,
+              "end": 11,
+              "quote": "Features: persistent nested layouts with `<svelte:boundary>`, `<Link>`"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 201,
+              "end": 203,
+              "quote": "expect( requests.map((request) => new URL(request.url()).pathname), ).toEqual(expect.arrayContaining(['/users', '/users/2']));"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 199,
+              "end": 200,
+              "quote": "expect(await sameDocument(page)).toBe(true); expect(await main.getAttribute('data-layout-instance')).toBe(instance);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 208,
+              "end": 210,
+              "quote": "await page.goBack(); await expect(page.getByRole('heading', { name: greeting })).toBeVisible(); expect(await sameDocument(page)).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-svelte.spec.ts",
+              "start": 18,
+              "end": 19,
+              "quote": "defineFrameworkSuite({ framework: 'Svelte', base });"
+            }
+          ]
+        },
+        {
+          "clause": "forms",
+          "why": "The form uses the official Svelte useForm and posts to the server. The test checks the XSRF header, the redirect and the flash. The XSRF guard refuses a post without the header, and the test checks for 403.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/client/pages/Users/Create.svelte",
+              "start": 2,
+              "end": 9,
+              "quote": "const form = useForm({ name: '', email: '' });"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/src/main.ts",
+              "start": 124,
+              "end": 141,
+              "quote": "throw new ForbiddenException('CSRF token mismatch');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 260,
+              "end": 261,
+              "quote": "const rejected = await submit; expect(rejected.request().headers()['x-xsrf-token']).toBeTruthy();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 277,
+              "end": 282,
+              "quote": "await expect(page).toHaveURL(`${base}/users`); await expect(page.getByTestId('flash')).toHaveText( `User ${name} created`, ); await expect(page.getByRole('link', { name })).toHaveCount(1); expect(await sameDocument(page)).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 296,
+              "end": 305,
+              "quote": "return response.status; }); expect(status).toBe(403);"
+            }
+          ]
+        },
+        {
+          "clause": "validation",
+          "why": "The server returns field errors for users, and form-level errors for documents. Both are checked in the browser.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/src/main.ts",
+              "start": 152,
+              "end": 163,
+              "quote": "if (Object.keys(errors).length) throw new InertiaValidationException(errors);"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/src/documents.ts",
+              "start": 50,
+              "end": 72,
+              "quote": "issues.issue('', 'unique', 'A document with this title already exists.');"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/inertia.md",
+              "start": 114,
+              "end": 123,
+              "quote": "Errors and flash data are stored in the host session and consumed by the next rendered page."
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 262,
+              "end": 272,
+              "quote": "await expect(page.locator('#name-error')).toHaveText( 'The name field is required.', ); await expect(page.locator('#email-error')).toHaveText( 'The email must be a valid email address.', ); await expect(page.getByLabel('Name')).toHaveAttribute( 'aria-invalid', 'true', ); await expect(page).toHaveURL(`${base}/users/create`);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-forms-uploads.ts",
+              "start": 160,
+              "end": 162,
+              "quote": "await wait(page.getByTestId('form-error')).toHaveText( 'A document with this title already exists.', );"
+            }
+          ]
+        },
+        {
+          "clause": "deferred props",
+          "why": "The server defers stats, the resolver leaves deferred props out of the first page, and the page shows a fallback until the value arrives. The test checks that stats arrives, and that the page component named by the request is Home. inertiaRequests() records only requests with X-Inertia: true, so this is a separate XHR from the page's script, not the document request. A script in the page can send it only after the document starts loading, but the test doesn't check the order or that the first HTML leaves out stats.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/src/main.ts",
+              "start": 180,
+              "end": 191,
+              "quote": "stats: defer(async () => { await new Promise((resolve) => setTimeout(resolve, 300));"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/client/pages/Home.svelte",
+              "start": 15,
+              "end": 20,
+              "quote": "<Deferred data=\"stats\"> {#snippet fallback()}"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/inertia/src/resolver.ts",
+              "start": 222,
+              "end": 232,
+              "quote": "if (is.deferrable && !this.#alreadyLoaded(prop, state, path)) this.#collectDeferred(state, path);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 151,
+              "end": 153,
+              "quote": "await expect(page.getByTestId('stats')).toHaveText(/^Users: \\d+$/, { timeout: 15000, });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 164,
+              "end": 167,
+              "quote": "const deferred = requests.find( (request) => request.headers()['x-inertia-partial-data'] === 'stats', ); expect(deferred?.headers()['x-inertia-partial-component']).toBe('Home');"
+            }
+          ]
+        },
+        {
+          "clause": "uploads",
+          "why": "The page uploads the file through the uploads client and submits only its token. Upload rules limit type, size and file count. The tests check progress, that the form never carries the file, and that a refused type and a forged token fail.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/client/pages/Files/Documents.svelte",
+              "start": 37,
+              "end": 52,
+              "quote": "form.attachment = await uploadFile(file, { purpose: 'documents', csrf: () => readCookie('XSRF-TOKEN'),"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/src/documents.ts",
+              "start": 84,
+              "end": 105,
+              "quote": "types: ['txt', 'png'], maxFileSize: 64 * 1024, maxFiles: 3,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-forms-uploads.ts",
+              "start": 87,
+              "end": 90,
+              "quote": "await expect(page.getByLabel('Upload progress')).toHaveJSProperty( 'value', 100, );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-forms-uploads.ts",
+              "start": 114,
+              "end": 115,
+              "quote": "expect(String(body['attachment'])).toMatch(/^nvu_[A-Za-z0-9_-]{43}$/); expect(submit.postData() ?? '').not.toContain('nestvexa nestvexa');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-forms-uploads.ts",
+              "start": 135,
+              "end": 137,
+              "quote": "await wait(page.locator('#document-file-status')).toHaveText( 'Upload failed: This file type is not allowed.', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-forms-uploads.ts",
+              "start": 187,
+              "end": 193,
+              "quote": "assertInertia( { headers: document.headers(), text: await document.text() }, 'Files/Documents', ) .hasErrors('attachment') .where('errors.attachment', 'Upload the file again.') .missing('errors.title');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-svelte.spec.ts",
+              "start": 20,
+              "end": 20,
+              "quote": "defineFormsUploadsSuite({ framework: 'Svelte', base });"
+            }
+          ]
+        },
+        {
+          "clause": "versioning",
+          "why": "The app takes its version from the Vite build. InertiaService answers a stale GET with 409 and X-Inertia-Location. The test changes the version, then checks the 409 and the full page load.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/src/main.ts",
+              "start": 253,
+              "end": 260,
+              "quote": "(request as SessionRequest).session.assetVersion ?? assets.version('svelte'),"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/inertia/src/service.ts",
+              "start": 532,
+              "end": 552,
+              "quote": "if ((info.version ?? '') === current) return undefined; return { status: 409,"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/inertia.md",
+              "start": 24,
+              "end": 28,
+              "quote": "`X-Inertia-Version` with the route's root version. A mismatch answers"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 326,
+              "end": 338,
+              "quote": "expect((await conflict).headers()['x-inertia-location']).toBe('/users'); await expect( page.getByRole('heading', { name: 'Users', exact: true }), ).toBeVisible(); await expect(page).toHaveURL(`${base}/users`); expect(await sameDocument(page)).toBe(false);"
+            }
+          ]
+        },
+        {
+          "clause": "fallbacks",
+          "why": "A page that throws during SSR is served as a client-rendered page with an empty root. In the browser, a svelte:boundary shows an error message, and the next visit clears it in the same document. With SSR turned off, the same build mounts, follows links and submits a form. No test checks whether the page hides the error text. The example throws its own reason prop, so that text is in the page data anyway.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/client/pages/Broken.svelte",
+              "start": 6,
+              "end": 12,
+              "quote": "function fail(message: string): string { throw new Error(message);"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/inertia-svelte/client/layouts/AppLayout.svelte",
+              "start": 37,
+              "end": 48,
+              "quote": "{#snippet failed()} <div role=\"alert\" class=\"error\"> <h1>Something went wrong</h1>"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/inertia/src/service.ts",
+              "start": 805,
+              "end": 831,
+              "quote": "if (app.ssr.mode === 'strict') throw error;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 363,
+              "end": 365,
+              "quote": "expect(html).not.toContain('data-server-rendered'); expect(html).toContain('<div id=\"app\"></div>');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 368,
+              "end": 370,
+              "quote": "await expect(page.getByRole('alert')).toContainText( 'Something went wrong', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-framework-suite.ts",
+              "start": 374,
+              "end": 377,
+              "quote": "await nav.getByRole('link', { name: 'Home' }).click(); await expect(page.getByRole('heading', { name: greeting })).toBeVisible(); await expect(page.getByRole('alert')).toHaveCount(0); expect(await sameDocument(page)).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-feature-smoke.ts",
+              "start": 139,
+              "end": 142,
+              "quote": "expect(html).not.toContain('data-server-rendered'); expect(html).toContain('<div id=\"app\"></div>'); expect(html.match(/<script data-page=\"app\"/g)).toHaveLength(1);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-feature-smoke.ts",
+              "start": 156,
+              "end": 158,
+              "quote": "await wait( page.getByRole('heading', { name: 'Users', exact: true }), ).toBeVisible();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-feature-smoke.ts",
+              "start": 167,
+              "end": 171,
+              "quote": "await wait(page.getByTestId('flash')).toHaveText(`User ${name} created`); expect(await sameDocument(page)).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/inertia-svelte.spec.ts",
+              "start": 25,
+              "end": 28,
+              "quote": "defineClientOnlySuite({ framework: 'Svelte', base: exampleUrl('SVELTE_CSR', 3212), });"
+            }
+          ]
+        }
+      ]
+    },
+    "PHASE-105": {
+      "checked": "Read in full: every quoted file except two. In examples/integration-matrix/src/pages.ts, only lines 104-132 were read, which include the whole hybrid handler. In tests/browser/integration-matrix.spec.ts, lines 1-110 and 200-470 were read, which include the whole VISION-035 test. CI runs the Vitest files with pnpm test or test:coverage, and the browser specs with pnpm test:e2e in Chromium, Firefox and WebKit.",
+      "clauses": [
+        {
+          "clause": "Implement HBS shell containing React, Vue and Svelte islands",
+          "why": "The dashboard is an HBS template that prints the islands. The test checks the visible content of the React chart, Vue feed and Svelte widget, and that each framework has its own hashed bundle. islands-client.test.ts checks that three ids outside the allowlist load nothing and report an error, and that the unlisted one keeps its fallback.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/hybrid-dashboard/views/hybrid.hbs",
+              "start": 1,
+              "end": 7,
+              "quote": "{{notifications}} {{kpi}} {{feed}} {{widget}} {{broken}}"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/hybrid-dashboard/src/main.ts",
+              "start": 116,
+              "end": 149,
+              "quote": "kpi: await islands.renderSsr( 'react-kpi', { label: 'Active users', value: 42 },"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/islands/src/client.ts",
+              "start": 196,
+              "end": 217,
+              "quote": "throw new Error(`Island \"${id}\" is not in the client allowlist`);"
+            },
+            {
+              "kind": "example",
+              "file": "examples/hybrid-dashboard/README.md",
+              "start": 1,
+              "end": 4,
+              "quote": "One HBS page combining a Live component with React, Vue and Svelte islands"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 35,
+              "end": 35,
+              "quote": "await expect(page.locator('#chart-title')).toHaveText('Revenue by quarter');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 39,
+              "end": 41,
+              "quote": "await expect(page.locator('#feed-items li').first()).toHaveText( 'Dashboard opened', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 45,
+              "end": 45,
+              "quote": "await expect(page.locator('#widget-status')).toHaveText('Sync: online');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 54,
+              "end": 59,
+              "quote": "for (const name of ['react-chart', 'react-kpi', 'vue-feed', 'svelte-widget']) expect( scripts.some((path) => new RegExp(`^/islands/${name}-[A-Z0-9]{8}\\\\.js$`).test(path), ), ).toBe(true);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/islands-client.test.ts",
+              "start": 126,
+              "end": 134,
+              "quote": "await expect.poll(log).toEqual(['known']); const errors = await page.evaluate(() => window.harness.errors); expect(errors).toHaveLength(3); for (const error of errors) expect(error).toMatch(/not in the client allowlist/);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/islands-client.test.ts",
+              "start": 131,
+              "end": 134,
+              "quote": "expect(await page.locator('[data-nv-island=unlisted]').textContent()).toBe( 'fallback', );"
+            }
+          ]
+        },
+        {
+          "clause": "plus independent Live component",
+          "why": "The integration-matrix page has a Live widget that owns no island. The test updates the widget and checks that the React and Svelte island state stays unchanged.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/integration-matrix/src/hybrid.ts",
+              "start": 39,
+              "end": 46,
+              "quote": "@LiveComponent({ name: 'notifications', view: 'notifications' }) export class Notifications {"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/integration-matrix/src/pages.ts",
+              "start": 110,
+              "end": 124,
+              "quote": "notifications: await this.live.mount(Notifications, request), ...hybridIslands(),"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/integration-matrix/views/hybrid.hbs",
+              "start": 6,
+              "end": 10,
+              "quote": "{{notifications}} <section aria-labelledby=\"islands-heading\">"
+            },
+            {
+              "kind": "example",
+              "file": "examples/integration-matrix/README.md",
+              "start": 20,
+              "end": 24,
+              "quote": "| HBS + islands + Live + actions | React chart, Vue feed and Svelte widget islands (separate lazy chunks), an independent Live widget"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/integration-matrix.spec.ts",
+              "start": 328,
+              "end": 333,
+              "quote": "await expect(page.locator('#notification-count')).toHaveText('1'); await expect(page.locator('#chart-selected')).toHaveText( 'Selected quarter 2', ); await expect(page.locator('#widget-status')).toHaveText('Sync: paused');"
+            }
+          ]
+        },
+        {
+          "clause": "local island event bus",
+          "why": "Islands send namespaced events with cloned data, and listeners can reject unsafe data. Listeners are removed when an island unmounts. The tests check that a click in the React chart reaches the Vue feed, that an event that fails the check is dropped, and that nothing arrives after the listener is removed.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/islands/src/client.ts",
+              "start": 183,
+              "end": 190,
+              "quote": "detail: detail === undefined ? null : structuredClone(detail),"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/islands/src/client.ts",
+              "start": 277,
+              "end": 297,
+              "quote": "if (accept && !accept(detail)) { instance.rejectedEvents++; return; }"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/islands.md",
+              "start": 202,
+              "end": 210,
+              "quote": "`island.on(name, handler, accept)` validates event payloads; listeners are"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 69,
+              "end": 71,
+              "quote": "await expect(page.locator('#feed-items li').first()).toHaveText( 'Chart quarter 2 selected', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/islands-client.test.ts",
+              "start": 289,
+              "end": 292,
+              "quote": "expect(result['before']).toEqual([ ['sender', 0, 0], ['receiver', 4, 1], ]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/islands-client.test.ts",
+              "start": 295,
+              "end": 298,
+              "quote": "expect(result['received']).toEqual([ { count: 1, nested: { items: ['a'] } }, ]); expect(result['after']).toEqual([['sender', 0]]);"
+            }
+          ]
+        },
+        {
+          "clause": "SSR/hydration where supported",
+          "why": "renderSsr marks server markup so the browser hydrates it. The tests check clean hydration for all three frameworks with no CSP violations, escaped Vue output, and reports of deliberate mismatches. Tampered props are refused before mounting.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/islands/src/index.ts",
+              "start": 579,
+              "end": 605,
+              "quote": "return this.#root(island, json, options, html, true);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/islands/src/client.ts",
+              "start": 243,
+              "end": 253,
+              "quote": "if (problem) throw new Error(`Island \"${id}\" props rejected: ${problem}`);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 236,
+              "end": 248,
+              "quote": ".toEqual([ 'activity-feed:mounted:hydrated', 'react-kpi:mounted:hydrated', 'status-widget:mounted:hydrated', ]); await expect(page.locator('[data-nv-hydration-mismatch]')).toHaveCount(0);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 264,
+              "end": 268,
+              "quote": "await expect(page.locator(`[data-nv-island=\"${id}\"]`)).toHaveAttribute( 'data-nv-hydration-mismatch', '', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands-vite.spec.ts",
+              "start": 57,
+              "end": 57,
+              "quote": ".toEqual(islands.map(({ id }) => `${id}:mounted:hydrated`));"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands-vite.spec.ts",
+              "start": 74,
+              "end": 76,
+              "quote": "expect( await page.evaluate(() => (window as unknown as { nvCsp: string[] }).nvCsp), ).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands-vite.spec.ts",
+              "start": 168,
+              "end": 172,
+              "quote": "await expect(svelte).toHaveAttribute('data-nv-island-failed', '', { timeout: 30_000, }); await page.getByRole('button', { name: 'Increment Svelte' }).click(); await expect(page.locator('#svelte-count')).toHaveText('Svelte clicks: 3');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/islands-bundle.test.ts",
+              "start": 66,
+              "end": 67,
+              "quote": "expect(feed).toContain('data-nv-ssr=\"\"'); expect(feed).toContain('<li>&lt;b&gt;a&lt;/b&gt;</li>');"
+            }
+          ]
+        },
+        {
+          "clause": "streaming/placeholder strategy",
+          "why": "The row accepts streaming or placeholders, and the code uses placeholders. An island that is not rendered on the server shows its fallback, and noscript content sits beside it. The tests check this without JavaScript, and check that an island that fails to load keeps its fallback.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/islands/src/index.ts",
+              "start": 557,
+              "end": 571,
+              "quote": "this.#json(island, props), options, markup(options.fallback), false,"
+            },
+            {
+              "kind": "implementation",
+              "file": "examples/hybrid-dashboard/src/main.ts",
+              "start": 85,
+              "end": 96,
+              "quote": "label: 'Revenue chart (React)', fallback: 'Loading chart…',"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/islands.md",
+              "start": 136,
+              "end": 139,
+              "quote": "the fallback) and the sibling `<noscript>` content."
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 132,
+              "end": 135,
+              "quote": "await expect(broken).toHaveAttribute('data-nv-island-failed', ''); await expect(broken).toHaveText( 'This widget is unavailable; the page keeps working.', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 303,
+              "end": 305,
+              "quote": "await expect(page.locator('[data-nv-island=\"revenue-chart\"]')).toHaveText( 'Loading chart…', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/islands.spec.ts",
+              "start": 311,
+              "end": 314,
+              "quote": "await expect(noscript).toHaveCount(1); expect(await noscript.textContent()).toContain( 'Live activity updates need JavaScript.', );"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

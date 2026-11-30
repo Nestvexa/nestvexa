@@ -1,0 +1,735 @@
+{
+  "reviewedCommit": "1bf56b7bc249e76f842ae926360425d7a258a929",
+  "evidence": "docs/implementation/ci-evidence-5287fc3.json",
+  "note": "Internal review, not an independent one. A script checked that each quote is in the code at the reviewed commit and at the commit with green CI. The script cannot judge whether a quote proves its clause; a second reviewer and the coordinator judged that.",
+  "rows": {
+    "VIEW-007": {
+      "checked": "Read in full after the 16:05 rule: every file this row cites. Not read: the Handlebars, EJS, Pug and Nunjucks libraries. Judgement calls: Handlebars and EJS have no separate filter option, so I count their helpers. Their quoted tests check only one helper that changes a value, not a filter syntax; Pug and Nunjucks have real filters. There is no separate preload API: composers are awaited before the engine renders.",
+      "clauses": [
+        {
+          "clause": "custom helpers",
+          "why": "Each of the four adapters adapts the helpers it is given. The tests check escaped helper output on each one, that the same template fails on an engine without that helper, and that an async helper fails with RENDER_FAILED.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 434,
+              "end": 451,
+              "quote": "      for (const [name, helper] of Object.entries(helpers)) {\n        // The Handlebars context is forwarded so trusted block helpers can\n        // render their body with options.fn(this).\n        adaptedHelpers[name] = located(function (\n          this: unknown,\n          ...args: unknown[]\n        ) {\n          const result: unknown = Reflect.apply(helper, this, args);\n          if (result instanceof Promise)\n            throw new ViewError(\n              'RENDER_FAILED',\n              'Async helpers are unsupported; use a view composer',\n            );\n          return result instanceof SafeHtml\n            ? new hbs.SafeString(result.value)\n            : result;\n        });\n      }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-ejs/src/index.ts",
+              "start": 320,
+              "end": 330,
+              "quote": "      for (const [name, helper] of Object.entries(helpers)) {\n        if (reservedLocals.has(name) || Object.hasOwn(context, name))\n          throw new ViewError(\n            'INVALID_VIEW',\n            `Helper name collides with a template variable: ${name}`,\n          );\n        context[name] = (...args: unknown[]) => {\n          const result = invokeViewHelper(helper, args);\n          return result instanceof SafeHtml ? trusted(result) : result;\n        };\n      }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-pug/src/index.ts",
+              "start": 298,
+              "end": 308,
+              "quote": "      for (const [name, helper] of Object.entries(helpers)) {\n        if (reserved(name) || Object.hasOwn(context, name))\n          throw new ViewError(\n            'INVALID_VIEW',\n            `Helper name collides with a template variable: ${name}`,\n          );\n        context[name] = (...args: unknown[]) => {\n          const result = invokeViewHelper(helper, args);\n          return result instanceof SafeHtml ? trusted(result) : result;\n        };\n      }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-nunjucks/src/index.ts",
+              "start": 59,
+              "end": 64,
+              "quote": "function adapt(helper: ViewHelper): (...args: unknown[]) => unknown {\n  return (...args: unknown[]) => {\n    const result = invokeViewHelper(helper, args);\n    return result instanceof SafeHtml ? trusted(result) : result;\n  };\n}"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-nunjucks/src/index.ts",
+              "start": 155,
+              "end": 156,
+              "quote": "      for (const [name, helper] of Object.entries(helpers))\n        env.addGlobal(name, adapt(helper));"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-nunjucks/src/index.ts",
+              "start": 243,
+              "end": 250,
+              "quote": "      for (const [name, helper] of Object.entries(helpers)) {\n        if (Object.hasOwn(context, name))\n          throw new ViewError(\n            'INVALID_VIEW',\n            `Helper name collides with a template variable: ${name}`,\n          );\n        context[name] = adapt(helper);\n      }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 539,
+              "end": 555,
+              "quote": "export function invokeViewHelper(\n  helper: (...args: unknown[]) => unknown,\n  args: readonly unknown[],\n): unknown {\n  const result = helper(...args);\n  if (\n    result instanceof Promise ||\n    (typeof result === 'object' &&\n      result !== null &&\n      typeof Reflect.get(result, 'then') === 'function')\n  )\n    throw new ViewError(\n      'RENDER_FAILED',\n      'Async helpers are unsupported; use a view composer',\n    );\n  return result;\n}"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 134,
+              "end": 145,
+              "quote": "  it('keeps helper registrations isolated and wraps missing template/helper failures', async () => {\n    await writeFile(path.join(root, 'helper.hbs'), '{{greet title}}');\n    const custom = new HbsEngine({\n      root,\n      helpers: { greet: (title) => `Hello ${String(title)}` },\n    });\n    expect(await custom.render('helper', { title: '<x>' })).toBe(\n      'Hello &lt;x&gt;',\n    );\n    await expect(engine.render('helper', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n    });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 173,
+              "end": 175,
+              "quote": "    await expect(\n      engine.render('helper', {}, { helpers: { widget: async () => 'no' } }),\n    ).rejects.toMatchObject({ code: 'RENDER_FAILED' });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-ejs.test.ts",
+              "start": 272,
+              "end": 297,
+              "quote": "  it('keeps helpers isolated, escapes their output, accepts trusted fragments and wraps failures', async () => {\n    await files(root, { 'helper.ejs': '<%= greet(title) %>' });\n    const custom = new EjsEngine({\n      root,\n      helpers: { greet: (title) => `Hello ${String(title)}` },\n    });\n    expect(await custom.render('helper', { title: '<x>' })).toBe(\n      'Hello &lt;x&gt;',\n    );\n    await expect(engine.render('helper', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n    });\n    expect(\n      await engine.render(\n        'helper',\n        { title: 'x' },\n        { helpers: { greet: () => SafeHtml.trusted('<b>ok</b>') } },\n      ),\n    ).toBe('<b>ok</b>');\n    await expect(\n      engine.render(\n        'helper',\n        { title: 'x' },\n        { helpers: { greet: async () => 'no' } },\n      ),\n    ).rejects.toMatchObject({ code: 'RENDER_FAILED' });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-pug.test.ts",
+              "start": 285,
+              "end": 306,
+              "quote": "  it('keeps helpers isolated, escapes their output, accepts trusted fragments and wraps failures', async () => {\n    await files(root, { 'helper.pug': 'p= greet(title)' });\n    const custom = new PugEngine({\n      root,\n      helpers: { greet: (title) => `Hello ${String(title)}` },\n    });\n    expect(await custom.render('helper', { title: '<x>' })).toBe(\n      '<p>Hello &lt;x&gt;</p>',\n    );\n    await expect(engine.render('helper', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n    });\n    expect(\n      await engine.render(\n        'helper',\n        {},\n        { helpers: { greet: () => SafeHtml.trusted('<b>ok</b>') } },\n      ),\n    ).toBe('<p><b>ok</b></p>');\n    await expect(\n      engine.render('helper', {}, { helpers: { greet: async () => 'no' } }),\n    ).rejects.toMatchObject({ code: 'RENDER_FAILED' });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-nunjucks.test.ts",
+              "start": 242,
+              "end": 267,
+              "quote": "  it('keeps globals, filters and render helpers isolated, escapes their output and wraps failures', async () => {\n    await files(root, {\n      'helper.njk': '{{ greet(title) }}|{{ title | shout }}',\n      'local.njk': '{{ widget() }}',\n    });\n    const custom = new NunjucksEngine({\n      root,\n      helpers: { greet: (title) => `Hello ${String(title)}` },\n      filters: { shout: (value) => `${String(value).toUpperCase()}!` },\n    });\n    expect(await custom.render('helper', { title: '<x>' })).toBe(\n      'Hello &lt;x&gt;|&lt;X&gt;!',\n    );\n    await expect(engine.render('helper', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n    });\n    expect(\n      await engine.render(\n        'local',\n        {},\n        { helpers: { widget: () => SafeHtml.trusted('<b>ok</b>') } },\n      ),\n    ).toBe('<b>ok</b>');\n    await expect(\n      engine.render('local', {}, { helpers: { widget: async () => 'no' } }),\n    ).rejects.toMatchObject({ code: 'RENDER_FAILED' });"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 203,
+              "end": 203,
+              "quote": "`@nestvexa/views` exports engine-neutral, synchronous helpers. Register engine-wide helpers with the engine `helpers` option (or `HbsEngine.registerHelpers`), per-request helpers with `RenderOptions.helpers`. Helper arguments are normalized with `helperArguments`: Handlebars hash arguments, Nunjucks keyword arguments and plain objects (EJS/Pug) all work."
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-ejs/src/main.ts",
+              "start": 53,
+              "end": 63,
+              "quote": "const engine = new EjsEngine({\n  root,\n  cache: process.env['NODE_ENV'] === 'production',\n  defaultLayout: 'layouts/main',\n  partials: { nav: 'partials/nav' },\n  helpers: {\n    year: () => new Date().getUTCFullYear(),\n    plural: (count: unknown, word: unknown) =>\n      `${String(count)} ${String(word)}${count === 1 ? '' : 's'}`,\n  },\n});"
+            }
+          ]
+        },
+        {
+          "clause": "custom filters",
+          "why": "Pug accepts only registered filters, and Nunjucks adds its filters to each environment. The tests check the output of both, a refused unregistered Pug filter and a refused Nunjucks filter name. Handlebars and EJS have no filter option; their tests check a helper that changes a value and whose output is escaped.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-pug/src/index.ts",
+              "start": 154,
+              "end": 160,
+              "quote": "    const filters = Object.create(null) as Record<string, PugFilter>;\n    for (const [name, filter] of Object.entries(options.filters ?? {})) {\n      if (!/^[a-zA-Z][\\w-]*$/.test(name) || typeof filter !== 'function')\n        throw new ViewError('INVALID_VIEW', 'Invalid Pug filter');\n      filters[name] = filter;\n    }\n    this.#filters = Object.freeze(filters);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-pug/src/index.ts",
+              "start": 169,
+              "end": 180,
+              "quote": "      postLex: (tokens: PugToken[]): PugToken[] => {\n        for (const token of tokens)\n          if (\n            token.type === 'filter' &&\n            !Object.hasOwn(this.#filters, String(token.val))\n          )\n            throw new ViewError(\n              'INVALID_VIEW',\n              `Unregistered Pug filter: ${String(token.val)}`,\n            );\n        return tokens;\n      },"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-nunjucks/src/index.ts",
+              "start": 157,
+              "end": 158,
+              "quote": "      for (const [name, filter] of Object.entries(filters))\n        env.addFilter(name, adapt(filter));"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 434,
+              "end": 451,
+              "quote": "      for (const [name, helper] of Object.entries(helpers)) {\n        // The Handlebars context is forwarded so trusted block helpers can\n        // render their body with options.fn(this).\n        adaptedHelpers[name] = located(function (\n          this: unknown,\n          ...args: unknown[]\n        ) {\n          const result: unknown = Reflect.apply(helper, this, args);\n          if (result instanceof Promise)\n            throw new ViewError(\n              'RENDER_FAILED',\n              'Async helpers are unsupported; use a view composer',\n            );\n          return result instanceof SafeHtml\n            ? new hbs.SafeString(result.value)\n            : result;\n        });\n      }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-ejs/src/index.ts",
+              "start": 320,
+              "end": 330,
+              "quote": "      for (const [name, helper] of Object.entries(helpers)) {\n        if (reservedLocals.has(name) || Object.hasOwn(context, name))\n          throw new ViewError(\n            'INVALID_VIEW',\n            `Helper name collides with a template variable: ${name}`,\n          );\n        context[name] = (...args: unknown[]) => {\n          const result = invokeViewHelper(helper, args);\n          return result instanceof SafeHtml ? trusted(result) : result;\n        };\n      }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 134,
+              "end": 145,
+              "quote": "  it('keeps helper registrations isolated and wraps missing template/helper failures', async () => {\n    await writeFile(path.join(root, 'helper.hbs'), '{{greet title}}');\n    const custom = new HbsEngine({\n      root,\n      helpers: { greet: (title) => `Hello ${String(title)}` },\n    });\n    expect(await custom.render('helper', { title: '<x>' })).toBe(\n      'Hello &lt;x&gt;',\n    );\n    await expect(engine.render('helper', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n    });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-ejs.test.ts",
+              "start": 272,
+              "end": 283,
+              "quote": "  it('keeps helpers isolated, escapes their output, accepts trusted fragments and wraps failures', async () => {\n    await files(root, { 'helper.ejs': '<%= greet(title) %>' });\n    const custom = new EjsEngine({\n      root,\n      helpers: { greet: (title) => `Hello ${String(title)}` },\n    });\n    expect(await custom.render('helper', { title: '<x>' })).toBe(\n      'Hello &lt;x&gt;',\n    );\n    await expect(engine.render('helper', {})).rejects.toMatchObject({\n      code: 'RENDER_FAILED',\n    });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-pug.test.ts",
+              "start": 200,
+              "end": 219,
+              "quote": "  it('allows only registered filters and never loads jstransformer modules', async () => {\n    await files(root, {\n      'filtered.pug': 'div\\n  :shout\\n    hello',\n      'unknown.pug': 'div\\n  :markdown-it\\n    # hi',\n    });\n    const filtered = new PugEngine({\n      root,\n      filters: { shout: (text) => text.toUpperCase() },\n    });\n    expect(await filtered.render('filtered', {})).toBe('<div>HELLO</div>');\n    await expect(filtered.render('unknown', {})).rejects.toMatchObject({\n      code: 'INVALID_VIEW',\n      message: 'Unregistered Pug filter: markdown-it',\n    });\n    await expect(engine.render('filtered', {})).rejects.toMatchObject({\n      code: 'INVALID_VIEW',\n    });\n    expect(\n      () => new PugEngine({ root, filters: { 'bad name': (text) => text } }),\n    ).toThrow(/filter/);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-nunjucks.test.ts",
+              "start": 242,
+              "end": 254,
+              "quote": "  it('keeps globals, filters and render helpers isolated, escapes their output and wraps failures', async () => {\n    await files(root, {\n      'helper.njk': '{{ greet(title) }}|{{ title | shout }}',\n      'local.njk': '{{ widget() }}',\n    });\n    const custom = new NunjucksEngine({\n      root,\n      helpers: { greet: (title) => `Hello ${String(title)}` },\n      filters: { shout: (value) => `${String(value).toUpperCase()}!` },\n    });\n    expect(await custom.render('helper', { title: '<x>' })).toBe(\n      'Hello &lt;x&gt;|&lt;X&gt;!',\n    );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-nunjucks.test.ts",
+              "start": 297,
+              "end": 299,
+              "quote": "    expect(\n      () => new NunjucksEngine({ root, filters: { 'a b': () => 1 } }),\n    ).toThrow(/alias/);"
+            }
+          ]
+        },
+        {
+          "clause": "async data resolution via preload/compose layer",
+          "why": "The registry awaits each composer and then renders with the combined data. Two renders at the same time each get their own data from async composers, and async helpers are refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/index.ts",
+              "start": 155,
+              "end": 187,
+              "quote": "  async render<Context>(\n    engine: string,\n    view: string,\n    model: ViewModel,\n    context: Context,\n    composers: readonly ViewComposer<Context>[] = [],\n    options?: RenderOptions,\n  ): Promise<string> {\n    const composed: Record<string, unknown> = Object.create(null) as Record<\n      string,\n      unknown\n    >;\n    const merge = (source: ViewModel): void => {\n      for (const [key, descriptor] of Object.entries(\n        Object.getOwnPropertyDescriptors(source),\n      )) {\n        if (\n          ['__proto__', 'prototype', 'constructor'].includes(key) ||\n          descriptor.get ||\n          descriptor.set\n        )\n          throw new ViewError('UNSAFE_MODEL', 'Unsafe composed view property');\n        if (descriptor.enumerable)\n          Object.defineProperty(composed, key, {\n            ...descriptor,\n            configurable: true,\n          });\n      }\n    };\n    for (const composer of composers) merge(await composer(view, context));\n    merge(model);\n    return this.get(engine).render(view, composed, options);\n  }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 442,
+              "end": 446,
+              "quote": "          if (result instanceof Promise)\n            throw new ViewError(\n              'RENDER_FAILED',\n              'Async helpers are unsupported; use a view composer',\n            );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 539,
+              "end": 555,
+              "quote": "export function invokeViewHelper(\n  helper: (...args: unknown[]) => unknown,\n  args: readonly unknown[],\n): unknown {\n  const result = helper(...args);\n  if (\n    result instanceof Promise ||\n    (typeof result === 'object' &&\n      result !== null &&\n      typeof Reflect.get(result, 'then') === 'function')\n  )\n    throw new ViewError(\n      'RENDER_FAILED',\n      'Async helpers are unsupported; use a view composer',\n    );\n  return result;\n}"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 273,
+              "end": 283,
+              "quote": "    const compose = async (_view: string, context: { title: string }) => ({\n      title: context.title,\n    });\n    const html = await Promise.all(\n      ['Alice', 'Bob'].map((title) =>\n        registry.render('hbs', 'page', {}, { title }, [compose]),\n      ),\n    );\n    expect(html[0]).toContain('Alice');\n    expect(html[0]).not.toContain('Bob');\n    expect(html[1]).toContain('Bob');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 173,
+              "end": 175,
+              "quote": "    await expect(\n      engine.render('helper', {}, { helpers: { widget: async () => 'no' } }),\n    ).rejects.toMatchObject({ code: 'RENDER_FAILED' });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-ejs.test.ts",
+              "start": 427,
+              "end": 439,
+              "quote": "    const html = await Promise.all(\n      ['Alice', 'Bob'].map((title) =>\n        registry.render('ejs', 'page', { text: 'f' }, { title }, [\n          async (_view, context: { title: string }) => ({\n            title: context.title,\n          }),\n        ]),\n      ),\n    );\n    expect(html).toEqual([\n      '<h1>Alice</h1><footer>f</footer>',\n      '<h1>Bob</h1><footer>f</footer>',\n    ]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/custom-engine.test.ts",
+              "start": 281,
+              "end": 284,
+              "quote": "    expect(() => invokeViewHelper(async () => 1, [])).toThrow(/Async helpers/);\n    expect(() =>\n      invokeViewHelper(() => ({ then: () => undefined }), []),\n    ).toThrow(/Async helpers/);"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 27,
+              "end": 27,
+              "quote": "`asyncComposition` and `viewComposers` are provided by `ViewEngineRegistry.render(...)`, which awaits request-aware composers before the synchronous engine render. No adapter supports async helpers/filters or HTML streaming; they say so instead of emulating it."
+            }
+          ]
+        }
+      ]
+    },
+    "VIEW-011": {
+      "checked": "Read in full after the 16:05 rule: every file this row cites. Not read: the Handlebars, EJS, Pug and Nunjucks libraries. The Handlebars form template, on line 30 of forms-view-engines.test.ts, has value=\"{{value}}\", and the hostile text on line 27 goes into it. No quoted test checks a closing script tag inside a script element on Handlebars. SafeHtml is \"branded\" by its private constructor and the adapters' instanceof checks; there is no separate TypeScript brand type. Server code can still mark unsafe text as trusted, which the API documents.",
+      "clauses": [
+        {
+          "clause": "secure escaping policy",
+          "why": "Handlebars compiles with no option that turns escaping off, EJS and Pug use the adapter's escape function, and Nunjucks always turns autoescape on. The tests check script text on all four, and closing script tags on EJS, Pug and Nunjucks. Attribute breakouts are tested on all four. In the form test, each engine, including Handlebars, puts text starting with a quote and > into a value attribute; after decoding, the attribute must equal that text, and no extra attribute may appear.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 328,
+              "end": 333,
+              "quote": "    const template: HbsTemplate = Object.freeze({\n      id,\n      render: this.#hbs.compile(program),\n      parent,\n      partialLines: partialLines(program),\n    });"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-ejs/src/index.ts",
+              "start": 70,
+              "end": 74,
+              "quote": "function escapeHtml(value: unknown): string {\n  return value instanceof TrustedMarkup\n    ? value.toString()\n    : ejs.escapeXML(value);\n}"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-ejs/src/index.ts",
+              "start": 159,
+              "end": 163,
+              "quote": "    const render = ejs.compile(source, {\n      // Only used for compileDebug line diagnostics.\n      filename,\n      root: this.#root.path,\n      escape: escapeHtml,"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-pug/src/index.ts",
+              "start": 88,
+              "end": 93,
+              "quote": "/** Pug's own runtime with a trusted-markup-aware text escape. */\nconst runtime: Readonly<Record<string, unknown>> = Object.freeze({\n  ...pug.runtime,\n  escape: (value: unknown): unknown =>\n    value instanceof TrustedMarkup ? value.toString() : escapeUpstream(value),\n});"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-nunjucks/src/index.ts",
+              "start": 147,
+              "end": 154,
+              "quote": "      const env = new nunjucks.Environment(loader, {\n        autoescape: true,\n        throwOnUndefined: false,\n        trimBlocks: options.trimBlocks ?? false,\n        lstripBlocks: options.lstripBlocks ?? false,\n        // Retains the original cause chain; ViewError hides it from HTTP clients.\n        dev: true,\n      });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 41,
+              "end": 53,
+              "quote": "  it('escapes interpolation and retains Unicode through layout/partial/slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-ejs.test.ts",
+              "start": 56,
+              "end": 84,
+              "quote": "  it('escapes interpolation and retains Unicode/RTL through layout, include and slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا \\u200fשלום 🌍' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا \\u200fשלום 🌍</footer></main><aside><b>trusted</b></aside>',\n    );\n  });\n\n  it('escapes script-closing sequences and attribute breakouts; raw output is the documented bypass', async () => {\n    await files(root, {\n      'script.ejs':\n        '<script>const s = \"<%= value %>\";</script><a title=\"<%= value %>\">x</a>',\n      'raw.ejs': '<%- markup %>',\n    });\n    const hostile = '</script><script>alert(1)</script>\" onmouseover=\"x';\n    const html = await engine.render('script', { value: hostile });\n    expect(html).not.toContain('</script><script>');\n    expect(html).toContain('&lt;/script&gt;&lt;script&gt;');\n    expect(html).toContain('&#34; onmouseover=&#34;x');\n    expect(await engine.render('raw', { markup: '<i>raw</i>' })).toBe(\n      '<i>raw</i>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-pug.test.ts",
+              "start": 62,
+              "end": 74,
+              "quote": "  it('escapes interpolation and retains Unicode/RTL through layout, include and slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا \\u200fשלום 🌍' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا \\u200fשלום 🌍</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-pug.test.ts",
+              "start": 88,
+              "end": 101,
+              "quote": "  it('escapes script-closing sequences and attribute breakouts; unescaped output is the documented bypass', async () => {\n    await files(root, {\n      'script.pug': 'script const s = \"#{value}\";\\na(title=value) x',\n      'raw.pug': 'div!= markup',\n    });\n    const hostile = '</script><script>alert(1)</script>\" onmouseover=\"x';\n    const html = await engine.render('script', { value: hostile });\n    expect(html).not.toContain('</script><script>');\n    expect(html).toContain('&lt;/script&gt;&lt;script&gt;');\n    expect(html).toContain('&quot; onmouseover=&quot;x');\n    expect(await engine.render('raw', { markup: '<i>raw</i>' })).toBe(\n      '<div><i>raw</i></div>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-nunjucks.test.ts",
+              "start": 56,
+              "end": 68,
+              "quote": "  it('escapes interpolation and retains Unicode/RTL through layout, include and slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا \\u200fשלום 🌍' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا \\u200fשלום 🌍</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-nunjucks.test.ts",
+              "start": 84,
+              "end": 98,
+              "quote": "  it('escapes script-closing sequences and attribute breakouts; the safe filter is the documented bypass', async () => {\n    await files(root, {\n      'script.njk':\n        '<script>const s = \"{{ value }}\";</script><a title=\"{{ value }}\">x</a>',\n      'raw.njk': '{{ markup | safe }}',\n    });\n    const hostile = '</script><script>alert(1)</script>\" onmouseover=\"x';\n    const html = await engine.render('script', { value: hostile });\n    expect(html).not.toContain('</script><script>');\n    expect(html).toContain('&lt;/script&gt;&lt;script&gt;');\n    expect(html).toContain('&quot; onmouseover=&quot;x');\n    expect(await engine.render('raw', { markup: '<i>raw</i>' })).toBe(\n      '<i>raw</i>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/forms-view-engines.test.ts",
+              "start": 195,
+              "end": 225,
+              "quote": "  it.each(['hbs', 'ejs', 'pug', 'nunjucks'])(\n    '%s escapes hostile messages, labels and values (no live markup)',\n    (name) => {\n      const html = rendered[name] ?? '';\n      expect(html).not.toContain('<script');\n      expect(html).not.toContain('<img');\n      // Escaped quotes keep hostile text inside attribute values: no element\n      // gains an attribute the template did not write (onerror, src, ...).\n      const names = new Set(\n        tokens(html).flatMap((token) =>\n          'tag' in token\n            ? token.attributes.map((entry) =>\n                entry.slice(0, entry.indexOf('=')),\n              )\n            : [],\n        ),\n      );\n      expect([...names].sort()).toEqual(\n        [\n          'aria-describedby',\n          'aria-invalid',\n          'aria-labelledby',\n          'class',\n          'for',\n          'href',\n          'id',\n          'name',\n          'role',\n          'value',\n        ].sort(),\n      );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/forms-view-engines.test.ts",
+              "start": 256,
+              "end": 277,
+              "quote": "  it.each(['hbs', 'ejs', 'pug', 'nunjucks'])(\n    '%s wires ids, aria-invalid, aria-describedby and summary links',\n    (name) => {\n      const list = tokens(rendered[name] ?? '');\n      const inputs = list.filter(\n        (token): token is Extract<Token, { tag: string }> =>\n          'tag' in token && token.tag === '<input',\n      );\n      const attrs = (index: number) =>\n        Object.fromEntries(\n          (inputs[index]?.attributes ?? []).map((entry) => {\n            const at = entry.indexOf('=');\n            return [entry.slice(0, at), entry.slice(at + 1)];\n          }),\n        );\n      expect(attrs(0)).toStrictEqual({\n        id: 'profile-displayName',\n        name: 'displayName',\n        value: HOSTILE,\n        'aria-invalid': 'true',\n        'aria-describedby': 'profile-displayName-error',\n      });"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 43,
+              "end": 50,
+              "quote": "Every adapter escapes by default. Each engine also has a deliberate raw-output syntax that **bypasses escaping**; use it only for markup produced by trusted server code.\n\n| Engine   | Escaped               | Raw (bypass)                     |\n| -------- | --------------------- | -------------------------------- |\n| HBS      | `{{ value }}`         | `{{{ value }}}`                  |\n| EJS      | `<%= value %>`        | `<%- value %>`                   |\n| Pug      | `= value`, `#{value}` | `!= value`, `!{value}`, `attr!=` |\n| Nunjucks | `{{ value }}`         | `{{ value \\| safe }}`            |"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 54,
+              "end": 54,
+              "quote": "Escaping is not context-aware sanitization: it does not validate `href` schemes or make values safe inside `<script>`, `<style>` or event-handler attributes."
+            }
+          ]
+        },
+        {
+          "clause": "`SafeHtml` branded trusted output",
+          "why": "The constructor is private, so TypeScript code creates a value with SafeHtml.trusted. The copy step passes only instances of that class to the engine's trusted markup type. The tests check its output on all four adapters, and that a similar-looking object stays escaped.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/index.ts",
+              "start": 5,
+              "end": 12,
+              "quote": "export class SafeHtml {\n  private constructor(readonly value: string) {\n    Object.freeze(this);\n  }\n  static trusted(value: string): SafeHtml {\n    return new SafeHtml(value);\n  }\n}"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 471,
+              "end": 476,
+              "quote": "    if (value instanceof SafeHtml) return trusted(value);\n    if (typeof value !== 'object')\n      throw new ViewError(\n        'UNSAFE_MODEL',\n        'Only finite JSON values and trusted HTML may enter a view',\n      );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 352,
+              "end": 355,
+              "quote": "      const safe = copyViewModel(\n        model,\n        (html: SafeHtml) => new hbs.SafeString(html.value),\n      );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-ejs/src/index.ts",
+              "start": 70,
+              "end": 77,
+              "quote": "function escapeHtml(value: unknown): string {\n  return value instanceof TrustedMarkup\n    ? value.toString()\n    : ejs.escapeXML(value);\n}\nfunction trusted(html: SafeHtml): TrustedMarkup {\n  return new TrustedMarkup(html.value);\n}"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-pug/src/index.ts",
+              "start": 81,
+              "end": 93,
+              "quote": "function trusted(html: SafeHtml): TrustedMarkup {\n  return new TrustedMarkup(html.value);\n}\nconst upstreamEscape: unknown = pug.runtime['escape'];\nif (typeof upstreamEscape !== 'function')\n  throw new Error('Unsupported Pug runtime: escape helper is missing');\nconst escapeUpstream = upstreamEscape as (value: unknown) => unknown;\n/** Pug's own runtime with a trusted-markup-aware text escape. */\nconst runtime: Readonly<Record<string, unknown>> = Object.freeze({\n  ...pug.runtime,\n  escape: (value: unknown): unknown =>\n    value instanceof TrustedMarkup ? value.toString() : escapeUpstream(value),\n});"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-nunjucks/src/index.ts",
+              "start": 56,
+              "end": 58,
+              "quote": "function trusted(html: SafeHtml): nunjucks.runtime.SafeString {\n  return new SafeString(html.value);\n}"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 164,
+              "end": 172,
+              "quote": "  it('supports per-request helpers and trusted fragments without accidentally enabling async helpers', async () => {\n    await writeFile(path.join(root, 'helper.hbs'), '{{widget}}');\n    expect(\n      await engine.render(\n        'helper',\n        {},\n        { helpers: { widget: () => SafeHtml.trusted('<b>ok</b>') } },\n      ),\n    ).toBe('<b>ok</b>');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 177,
+              "end": 189,
+              "quote": "  it('keeps untrusted fragment-shaped objects escaped and rejects hostile toHTML methods', async () => {\n    await writeFile(path.join(root, 'fragment.hbs'), '{{fragment.value}}');\n    expect(\n      await engine.render('fragment', {\n        fragment: { value: '<script>bad</script>' },\n      }),\n    ).toBe('&lt;script&gt;bad&lt;/script&gt;');\n    await expect(\n      engine.render('fragment', {\n        fragment: { toHTML: () => '<script>bad</script>' },\n      }),\n    ).rejects.toMatchObject({ code: 'UNSAFE_MODEL' });\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-ejs.test.ts",
+              "start": 86,
+              "end": 104,
+              "quote": "  it('renders framework SafeHtml through both output tags but keeps fragment-shaped data escaped', async () => {\n    await files(root, {\n      'fragment.ejs':\n        '<%= widget %>|<%- widget %>|<%= fragment.value %>|<%= typeof widget.value %>',\n    });\n    expect(\n      await engine.render('fragment', {\n        widget: SafeHtml.trusted('<div data-nv-component=\"c1\">ok</div>'),\n        fragment: { value: '<script>bad</script>' },\n      }),\n    ).toBe(\n      '<div data-nv-component=\"c1\">ok</div>|<div data-nv-component=\"c1\">ok</div>|&lt;script&gt;bad&lt;/script&gt;|undefined',\n    );\n    await expect(\n      engine.render('fragment', {\n        fragment: { toString: () => '<script>bad</script>' },\n      }),\n    ).rejects.toMatchObject({ code: 'UNSAFE_MODEL' });\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-pug.test.ts",
+              "start": 103,
+              "end": 120,
+              "quote": "  it('renders framework SafeHtml in text but never as raw attribute markup', async () => {\n    await files(root, {\n      'fragment.pug':\n        'div= widget\\ndiv #{widget}\\ndiv!= widget\\np= fragment.value\\na(title=widget) x',\n    });\n    const html = await engine.render('fragment', {\n      widget: SafeHtml.trusted('<em data-nv-component=\"c1\">ok</em>'),\n      fragment: { value: '<script>bad</script>' },\n    });\n    expect(html).toBe(\n      '<div><em data-nv-component=\"c1\">ok</em></div><div><em data-nv-component=\"c1\">ok</em></div><div><em data-nv-component=\"c1\">ok</em></div><p>&lt;script&gt;bad&lt;/script&gt;</p><a title=\"{}\">x</a>',\n    );\n    await expect(\n      engine.render('fragment', {\n        fragment: { toString: () => '<script>bad</script>' },\n      }),\n    ).rejects.toMatchObject({ code: 'UNSAFE_MODEL' });\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-nunjucks.test.ts",
+              "start": 100,
+              "end": 117,
+              "quote": "  it('renders framework SafeHtml unescaped but keeps fragment-shaped data escaped', async () => {\n    await files(root, {\n      'fragment.njk': '{{ widget }}|{{ fragment.value }}|{{ fragment.val }}',\n    });\n    expect(\n      await engine.render('fragment', {\n        widget: SafeHtml.trusted('<div data-nv-component=\"c1\">ok</div>'),\n        fragment: { value: '<script>bad</script>', val: '<i>x</i>' },\n      }),\n    ).toBe(\n      '<div data-nv-component=\"c1\">ok</div>|&lt;script&gt;bad&lt;/script&gt;|&lt;i&gt;x&lt;/i&gt;',\n    );\n    await expect(\n      engine.render('fragment', {\n        fragment: { toString: () => '<script>bad</script>' },\n      }),\n    ).rejects.toMatchObject({ code: 'UNSAFE_MODEL' });\n  });"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 52,
+              "end": 52,
+              "quote": "Framework output that is already trusted HTML (the `SafeHtml` returned by `LiveRuntime.mount()`, `RenderOptions.slots`, the layout `body`, helpers that return `SafeHtml`) renders through the **escaped** syntax without hand-escaping and without raw tags. Each adapter converts `SafeHtml` into an engine-private trusted representation (Handlebars `SafeString`, an EJS/Pug private wrapper recognized by the adapter's escape function, Nunjucks `SafeString`). Browser data can never reach that representation: models are copied as JSON-like data, plain objects such as `{ value: '<x>' }` stay escaped, and objects carrying functions are rejected. In Pug, attribute values are always escaped even for `SafeHtml`."
+            }
+          ]
+        },
+        {
+          "clause": "user-controlled content defaults to escaped",
+          "why": "Text is copied as plain data, and objects with functions are refused. A hostile value sent by the client comes back escaped on EJS, Pug, Nunjucks and the custom engine, and the Handlebars test escapes script text.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 463,
+              "end": 488,
+              "quote": "    if (\n      value === null ||\n      value === undefined ||\n      typeof value === 'string' ||\n      typeof value === 'boolean'\n    )\n      return value;\n    if (typeof value === 'number' && Number.isFinite(value)) return value;\n    if (value instanceof SafeHtml) return trusted(value);\n    if (typeof value !== 'object')\n      throw new ViewError(\n        'UNSAFE_MODEL',\n        'Only finite JSON values and trusted HTML may enter a view',\n      );\n    if (active.has(value))\n      throw new ViewError('UNSAFE_MODEL', 'Cyclic view model');\n    const prototype: unknown = Object.getPrototypeOf(value);\n    if (\n      !Array.isArray(value) &&\n      prototype !== Object.prototype &&\n      prototype !== null\n    )\n      throw new ViewError(\n        'UNSAFE_MODEL',\n        'Class instances are not public view models',\n      );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 328,
+              "end": 333,
+              "quote": "    const template: HbsTemplate = Object.freeze({\n      id,\n      render: this.#hbs.compile(program),\n      parent,\n      partialLines: partialLines(program),\n    });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-live.test.ts",
+              "start": 256,
+              "end": 262,
+              "quote": "        expect(html.startsWith('<h1>&lt;Hello &amp; welcome&gt;</h1>')).toBe(\n          true,\n        );\n        expect(html).toContain('<div data-nv-component=\"');\n        expect(html).toContain('data-nv-endpoint=\"/_nestvexa/live/counter\"');\n        expect(html).toContain(`${component(0, '')}</div>`);\n        expect(html).not.toContain('&lt;div data-nv-component');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/engine-live.test.ts",
+              "start": 272,
+              "end": 283,
+              "quote": "        const hostile = '<img src=x onerror=alert(1)>';\n        const sync = await post('_sync', {\n          snapshot,\n          revision: 1,\n          updates: { label: hostile },\n        });\n        expect(sync.status).toBe(201);\n        const synced = record(await sync.json());\n        expect(record(synced['state'])['label']).toBe(hostile);\n        expect(synced['html']).toBe(\n          component(1, '&lt;img src=x onerror=alert(1)&gt;'),\n        );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 41,
+              "end": 53,
+              "quote": "  it('escapes interpolation and retains Unicode through layout/partial/slot composition', async () => {\n    const result = await engine.render(\n      'page',\n      { title: '<script>alert(1)</script>', text: 'مرحبا' },\n      {\n        layout: 'layout',\n        slots: { extra: SafeHtml.trusted('<b>trusted</b>') },\n      },\n    );\n    expect(result).toBe(\n      '<main><h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1><footer>مرحبا</footer></main><aside><b>trusted</b></aside>',\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 177,
+              "end": 189,
+              "quote": "  it('keeps untrusted fragment-shaped objects escaped and rejects hostile toHTML methods', async () => {\n    await writeFile(path.join(root, 'fragment.hbs'), '{{fragment.value}}');\n    expect(\n      await engine.render('fragment', {\n        fragment: { value: '<script>bad</script>' },\n      }),\n    ).toBe('&lt;script&gt;bad&lt;/script&gt;');\n    await expect(\n      engine.render('fragment', {\n        fragment: { toHTML: () => '<script>bad</script>' },\n      }),\n    ).rejects.toMatchObject({ code: 'UNSAFE_MODEL' });\n  });"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 52,
+              "end": 52,
+              "quote": "Framework output that is already trusted HTML (the `SafeHtml` returned by `LiveRuntime.mount()`, `RenderOptions.slots`, the layout `body`, helpers that return `SafeHtml`) renders through the **escaped** syntax without hand-escaping and without raw tags. Each adapter converts `SafeHtml` into an engine-private trusted representation (Handlebars `SafeString`, an EJS/Pug private wrapper recognized by the adapter's escape function, Nunjucks `SafeString`). Browser data can never reach that representation: models are copied as JSON-like data, plain objects such as `{ value: '<x>' }` stay escaped, and objects carrying functions are rejected. In Pug, attribute values are always escaped even for `SafeHtml`."
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-hbs/src/main.ts",
+              "start": 13,
+              "end": 17,
+              "quote": "    return {\n      title: 'Nestvexa',\n      message: 'Build full-stack. Stay in Nest.',\n      example: '<script>alert(\"escaped\")</script>',\n    };"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-hbs/views/home.hbs",
+              "start": 3,
+              "end": 4,
+              "quote": "<h2>Escaping is on by default</h2>\n<pre>{{example}}</pre>"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-ejs/src/main.ts",
+              "start": 109,
+              "end": 115,
+              "quote": "    return {\n      title: 'Nestvexa with EJS',\n      path: '/',\n      features: ['Layouts', 'Partials', 'Helpers', 'Live components'],\n      untrusted: '<script>alert(\"escaped by <%= %>\")</script>',\n      counter: await this.live.mount(Counter, request),\n    };"
+            }
+          ]
+        }
+      ]
+    },
+    "VIEW-012": {
+      "checked": "Read in full after the 16:05 rule: the four engine adapters, adapter-kit.ts, protocol.ts, views.test.ts, views-composition.test.ts, property-view-paths.test.ts, property-live-protocol.test.ts, live-protocol-contract.test.ts, template-engines.md and views-tour main.ts. Read in part: runtime.ts 230-579 and 640-1929, which include the request checks and the render call. The tests for unknown request fields call the parser directly, not over HTTP. An app that passes request input to render() as a view name still lets the user choose any template inside the template folders. Not read: the template libraries, the generated Live routes (registration.ts and live.module.ts) and support/property-runs.ts.",
+      "clauses": [
+        {
+          "clause": "path traversal prevention",
+          "why": "View names are checked before any file is read, and the resolved path and the real path must both stay inside the template folder. The includes in EJS, Pug and Nunjucks, and the Handlebars partials, use the same checks. The tests refuse traversal, absolute paths, drive letters and a junction. Generated hostile names and includes never show the secret file on any engine, and another test shows that normal pages and includes do render.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 26,
+              "end": 42,
+              "quote": "export function normalizeViewId(view: string, extension: string): string {\n  if (\n    typeof view !== 'string' ||\n    !view ||\n    view.length > maxViewIdLength ||\n    view.includes('\\\\') ||\n    view.includes(':') ||\n    unsafeViewCharacter.test(view) ||\n    path.posix.isAbsolute(view) ||\n    view.split('/').some((part) => !part || part === '.' || part === '..')\n  )\n    throw new ViewError(\n      'INVALID_VIEW',\n      'View must be a root-relative forward-slash identifier',\n    );\n  return view.endsWith(extension) ? view : `${view}${extension}`;\n}"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 300,
+              "end": 305,
+              "quote": "  #candidate(mount: Mount, relative: string): string {\n    const candidate = path.resolve(mount.directory, relative);\n    if (!inside(mount.directory, candidate))\n      throw new ViewError('INVALID_VIEW', 'Template escapes root');\n    return candidate;\n  }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 322,
+              "end": 330,
+              "quote": "        filename = await realpath(candidate);\n      } catch (error) {\n        if (!missingFile(error)) throw error;\n        missing = error;\n        continue;\n      }\n      if (!inside(await realpath(mount.base), filename))\n        throw new ViewError('INVALID_VIEW', 'Template symlink escapes root');\n      return filename;"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-hbs/src/index.ts",
+              "start": 320,
+              "end": 327,
+              "quote": "    const id = this.#root.id(view);\n    const filename = await this.#root.resolve(id, undefined, theme);\n    const cached = this.#options.cache ? this.#cache.get(filename) : undefined;\n    if (cached) return cached;\n    const { program, parent } = this.#compile(\n      id,\n      await this.#root.read(filename),\n    );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-ejs/src/index.ts",
+              "start": 212,
+              "end": 230,
+              "quote": "    else {\n      // Validates the reference itself (no filesystem access) in every branch.\n      const local = resolveTemplateReference(undefined, reference);\n      if (\n        reference.startsWith('/') ||\n        parseViewName(reference).namespace !== undefined\n      )\n        id = this.#root.id(local);\n      else {\n        // The engine-owned include knows the including file, so relative\n        // references resolve against its ID (namespace and theme mounts\n        // included) instead of an EJS-probed filesystem path.\n        const parentId = this.#root.viewFromFile(parent);\n        if (parentId === undefined)\n          throw new ViewError('INVALID_VIEW', 'Template include escapes root');\n        id = this.#root.id(resolveTemplateReference(parentId, reference));\n      }\n    }\n    const filename = this.#root.resolveSync(id, undefined, this.#activeTheme);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-pug/src/index.ts",
+              "start": 199,
+              "end": 208,
+              "quote": "  #resolveInclude(reference: string, source: string): string {\n    const parent = this.#root.viewFromFile(source);\n    if (parent === undefined)\n      throw new ViewError('INVALID_VIEW', 'Template include escapes root');\n    return this.#root.resolveSync(\n      resolveTemplateReference(parent, reference),\n      '',\n      this.#compileTheme,\n    );\n  }"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/engine-nunjucks/src/index.ts",
+              "start": 189,
+              "end": 196,
+              "quote": "  #source(name: string, theme: string | undefined): nunjucks.LoaderSource {\n    const file = name.endsWith('.njk');\n    const id = file\n      ? this.#root.id(name)\n      : (this.#activeAliases?.[name] ??\n        this.#aliases[name] ??\n        this.#root.id(name));\n    const filename = this.#root.resolveSync(id, undefined, theme);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 54,
+              "end": 67,
+              "quote": "  it('rejects traversal, absolute paths, alternate separators, streams and null bytes', async () => {\n    for (const name of [\n      '../secret',\n      '/secret',\n      'x/../../secret',\n      'x\\\\secret',\n      'C:/secret',\n      'secret\\0',\n      'x//secret',\n    ])\n      await expect(engine.render(name, {})).rejects.toMatchObject({\n        code: 'INVALID_VIEW',\n      });\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 68,
+              "end": 75,
+              "quote": "  it('rejects junction escape outside the configured real root', async () => {\n    const outside = await mkdtemp(path.join(tmpdir(), 'nestvexa-outside-'));\n    try {\n      await writeFile(path.join(outside, 'secret.hbs'), 'private');\n      await symlink(outside, path.join(root, 'linked'), 'junction');\n      await expect(engine.render('linked/secret', {})).rejects.toMatchObject({\n        code: 'INVALID_VIEW',\n      });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views-composition.test.ts",
+              "start": 66,
+              "end": 77,
+              "quote": "    for (const name of [\n      'shop::x',\n      'Admin::x',\n      'admin::../x',\n      'admin::/x',\n      'admin::a::b',\n      '::x',\n      'constructor::x',\n      'C:/x',\n    ])\n      expect(() => root.id(name), name).toThrow(ViewError);\n    expect(() => root.theme('light')).toThrow('Unknown view theme');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/property-view-paths.test.ts",
+              "start": 325,
+              "end": 330,
+              "quote": "  it('sanity: each engine renders its in-root page and include', async () => {\n    for (const engine of engines) {\n      expect(await engine.render('page')).toContain('PAGE-OK');\n      expect(await engine.include('partials/inc')).toContain('PAGE-OK');\n    }\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/property-view-paths.test.ts",
+              "start": 358,
+              "end": 368,
+              "quote": "  it('never renders a template outside the root for any view name', async () => {\n    await fc.assert(\n      fc.asyncProperty(hostileName, async (view) => {\n        for (const engine of engines)\n          expect(await attempt(() => engine.render(view))).not.toContain(\n            marker,\n          );\n      }),\n      runs,\n    );\n  }, 120_000);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/property-view-paths.test.ts",
+              "start": 370,
+              "end": 396,
+              "quote": "  it('never renders outside the root through partial aliases or includes', async () => {\n    await fc.assert(\n      fc.asyncProperty(\n        fc.oneof(\n          hostileName,\n          fc.constantFrom(\n            '../secret',\n            '../../secret',\n            '/../secret',\n            '../root-evil/secret',\n            '../secret.txt',\n            '..\\\\secret',\n            path.join(base, 'secret'),\n            path.join(base, 'ejs', 'secret.ejs'),\n            `file://${path.join(base, 'secret')}`,\n          ),\n        ),\n        async (reference) => {\n          for (const engine of engines)\n            expect(\n              await attempt(() => engine.include(reference)),\n            ).not.toContain(marker);\n        },\n      ),\n      runs,\n    );\n  }, 120_000);"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 268,
+              "end": 269,
+              "quote": "- View IDs are root-relative forward-slash identifiers: no absolute paths, `..`/`.` segments, backslashes, drive letters, `:` streams, empty segments or NUL bytes. Real paths must stay inside the real root (symlink/junction escapes are rejected).\n- Template-authored includes follow the same rules: EJS and Pug allow `/x` (root-relative) and descending relative references; Nunjucks names are always root-relative. Raw includes cannot read files outside the root, and template size limits apply to every included file. View IDs and references containing control characters, unpaired surrogates or Unicode noncharacters are refused before any filesystem call (on Windows, Node aborts the process for paths containing U+10FFFF). The EJS adapter resolves `include()` itself, so EJS never probes the filesystem with a raw reference."
+            }
+          ]
+        },
+        {
+          "clause": "no arbitrary filesystem template path supplied from the browser",
+          "why": "A Live request with any unknown field is refused, and Live renders the view set on the component. Absolute paths and unknown theme names are refused wherever they come from. The tests refuse unknown request fields, absolute and drive paths, and unknown themes. The example accepts only its listed theme names.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/protocol.ts",
+              "start": 157,
+              "end": 166,
+              "quote": "export function parseLiveRequest(input: unknown): LiveRequest {\n  const object = cloneState(input);\n  const required = ['protocol', 'requestId', 'snapshot', 'revision', 'updates'];\n  if (\n    required.some((key) => !Object.hasOwn(object, key)) ||\n    Object.keys(object).some(\n      (key) => !required.includes(key) && key !== 'input',\n    )\n  )\n    invalid();"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 773,
+              "end": 781,
+              "quote": "      capabilities = parseLiveCapabilities(\n        header(request, 'x-nestvexa-capabilities'),\n      );\n      payload = parseLiveRequest(Reflect.get(request, 'body'));\n      const snapshot = await this.store.peek(\n        payload.snapshot,\n        identity.binding,\n      );\n      if (snapshot.name !== component.name) fail(403, 'COMPONENT_MISMATCH');"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 1014,
+              "end": 1020,
+              "quote": "    const requests: ChildRequest[] = [];\n    const nonce = randomBytes(12).toString('hex');\n    const rendered = await this.options.renderer.render(\n      component.view,\n      cloneState(model),\n      {\n        layout: false,"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 26,
+              "end": 42,
+              "quote": "export function normalizeViewId(view: string, extension: string): string {\n  if (\n    typeof view !== 'string' ||\n    !view ||\n    view.length > maxViewIdLength ||\n    view.includes('\\\\') ||\n    view.includes(':') ||\n    unsafeViewCharacter.test(view) ||\n    path.posix.isAbsolute(view) ||\n    view.split('/').some((part) => !part || part === '.' || part === '..')\n  )\n    throw new ViewError(\n      'INVALID_VIEW',\n      'View must be a root-relative forward-slash identifier',\n    );\n  return view.endsWith(extension) ? view : `${view}${extension}`;\n}"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/views/src/adapter-kit.ts",
+              "start": 241,
+              "end": 247,
+              "quote": "  /** Validates a theme name; `undefined` selects no theme. */\n  theme(theme: string | undefined): string | undefined {\n    if (theme === undefined) return undefined;\n    if (typeof theme !== 'string' || !this.#themes.has(theme))\n      throw new ViewError('INVALID_VIEW', 'Unknown view theme');\n    return theme;\n  }"
+            },
+            {
+              "kind": "test",
+              "file": "tests/property-live-protocol.test.ts",
+              "start": 187,
+              "end": 216,
+              "quote": "  it('rejects unknown top-level keys and non-identifier update names', () => {\n    const valid = {\n      protocol: LIVE_PROTOCOL,\n      requestId: 'd85e7c20-72ac-4e71-8baf-210dbe79e912',\n      snapshot: Buffer.alloc(32, 7).toString('base64url'),\n      revision: 0,\n      updates: {},\n    };\n    fc.assert(\n      fc.property(\n        fc.string({ unit: 'binary', minLength: 1, maxLength: 40 }),\n        (key) => {\n          fc.pre(!forbidden.has(key));\n          if (!Object.hasOwn(valid, key) && key !== 'input')\n            expect(\n              outcome(() => parseLiveRequest({ ...valid, [key]: 1 })),\n            ).toBe('INVALID_REQUEST');\n          const update = outcome(() =>\n            parseLiveRequest({ ...valid, updates: { [key]: 1 } }),\n          );\n          expect(update).toBe(\n            /^[A-Za-z_$][A-Za-z0-9_$]{0,127}$/.test(key)\n              ? 'ok'\n              : 'INVALID_REQUEST',\n          );\n        },\n      ),\n      runs,\n    );\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-protocol-contract.test.ts",
+              "start": 157,
+              "end": 161,
+              "quote": "    const extra = { ...request, extra: true };\n    expect(violations(LIVE_REQUEST_SCHEMA, extra)).toEqual([\n      '$.extra: additional',\n    ]);\n    expect(() => parseLiveRequest(extra)).toThrow(LiveProtocolError);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views.test.ts",
+              "start": 54,
+              "end": 67,
+              "quote": "  it('rejects traversal, absolute paths, alternate separators, streams and null bytes', async () => {\n    for (const name of [\n      '../secret',\n      '/secret',\n      'x/../../secret',\n      'x\\\\secret',\n      'C:/secret',\n      'secret\\0',\n      'x//secret',\n    ])\n      await expect(engine.render(name, {})).rejects.toMatchObject({\n        code: 'INVALID_VIEW',\n      });\n  });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/views-composition.test.ts",
+              "start": 77,
+              "end": 77,
+              "quote": "    expect(() => root.theme('light')).toThrow('Unknown view theme');"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/template-engines.md",
+              "start": 151,
+              "end": 151,
+              "quote": "- `RenderOptions.theme` selects a registered theme for one render. Lookup order for `x`: `<theme>/x`, `<root>/x`. For `ns::x`: `<theme>/vendor/ns/x`, `<root>/vendor/ns/x`, `<ns dir>/x`. The theme applies to the view, its layouts and every partial/include. Theme names come from host configuration (for example a tenant setting), never from a filesystem path; unknown themes fail closed."
+            },
+            {
+              "kind": "example",
+              "file": "examples/views-tour/src/main.ts",
+              "start": 67,
+              "end": 71,
+              "quote": "/** Only registered theme names reach the engine; anything else is the default. */\nconst themes = ['dark'] as const;\nfunction themeOf(value: unknown): (typeof themes)[number] | undefined {\n  return themes.find((theme) => theme === value);\n}"
+            },
+            {
+              "kind": "example",
+              "file": "examples/views-tour/src/main.ts",
+              "start": 120,
+              "end": 131,
+              "quote": "  async home(@Req() request: SessionRequest, @Query('theme') theme?: string) {\n    csrf(request);\n    const selected = themeOf(theme);\n    return this.engine.render(\n      'home',\n      {\n        title: 'Nestvexa views tour',\n        theme: selected ?? 'default',\n        panel: await this.live.mount(TourPanel, request),\n      },\n      selected === undefined ? {} : { theme: selected },\n    );"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
