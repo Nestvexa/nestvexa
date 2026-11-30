@@ -8784,15 +8784,14 @@
       "package": "@nestvexa/uploads",
       "implementationFiles": [
         "packages/uploads/src/service.ts",
+        "packages/uploads/src/module.ts",
         "packages/uploads/src/s3.ts",
-        "packages/client/src/upload.ts",
-        "packages/uploads/src/browser/index.ts"
+        "packages/client/src/upload.ts"
       ],
       "testFiles": [
+        "tests/client-upload.test.ts",
         "tests/uploads-http.test.ts",
         "tests/uploads-s3.test.ts",
-        "tests/client-upload.test.ts",
-        "tests/uploads-browser.test.ts",
         "tests/browser/uploads.spec.ts"
       ],
       "docs": [
@@ -8801,37 +8800,19 @@
         "docs/adr/0023-uploads-and-storage.md"
       ],
       "examples": [
-        "examples/uploads/src/main.ts",
         "examples/uploads/src/attachments.ts",
-        "examples/uploads/views/classic.hbs",
-        "examples/upload-to-s3/src/main.ts"
+        "examples/uploads/src/main.ts",
+        "examples/uploads/views/attachments.hbs",
+        "examples/uploads/views/classic.hbs"
       ],
-      "securityNotes": "Each chunk's order, offset and size are checked, and its digest when sent. Another identity gets 404 for a session. Presigned URLs never carry the secret key, and stored bytes are checked before a token is issued.",
+      "securityNotes": "Uploads are identity-bound with single-use tokens, size/type/magic-byte checks and quotas; storage keys are generated server-side; credentials never reach browsers.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm test",
+          "command": "pnpm checkpoint:check",
           "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
+          "executedAt": "2026-11-02T09:37:01.685Z",
+          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
         }
       ],
       "outstandingIssues": []
@@ -8933,13 +8914,14 @@
       "package": "@nestvexa/uploads",
       "implementationFiles": [
         "packages/uploads/src/service.ts",
-        "packages/uploads/src/storage.ts",
+        "packages/uploads/src/references.ts",
         "packages/uploads/src/download.ts",
         "packages/uploads/src/filename.ts"
       ],
       "testFiles": [
         "tests/uploads-http.test.ts",
-        "tests/multi-tenant-isolation.test.ts"
+        "tests/uploads-validation.test.ts",
+        "tests/uploads-s3.test.ts"
       ],
       "docs": [
         "docs/guides/uploads.md",
@@ -8947,36 +8929,19 @@
         "docs/adr/0023-uploads-and-storage.md"
       ],
       "examples": [
-        "examples/uploads/src/main.ts",
         "examples/uploads/src/attachments.ts",
+        "examples/uploads/src/main.ts",
+        "examples/uploads/views/attachments.hbs",
         "examples/uploads/views/classic.hbs"
       ],
-      "securityNotes": "Tokens are bound to identity, tenant and purpose. Finalize is single use and checks the stored bytes again. Downloads use attachment, nosniff and a CSP sandbox.",
+      "securityNotes": "Uploads are identity-bound with single-use tokens, size/type/magic-byte checks and quotas; storage keys are generated server-side; credentials never reach browsers.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm test",
+          "command": "pnpm checkpoint:check",
           "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
+          "executedAt": "2026-11-02T09:37:01.685Z",
+          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
         }
       ],
       "outstandingIssues": []
@@ -9076,12 +9041,13 @@
       "package": "@nestvexa/uploads",
       "implementationFiles": [
         "packages/uploads/src/download.ts",
-        "packages/uploads/src/s3.ts"
+        "packages/uploads/src/s3.ts",
+        "packages/uploads/src/service.ts"
       ],
       "testFiles": [
-        "tests/uploads-limits.test.ts",
         "tests/uploads-http.test.ts",
-        "tests/ssrf.test.ts"
+        "tests/uploads-validation.test.ts",
+        "tests/uploads-s3.test.ts"
       ],
       "docs": [
         "docs/guides/uploads.md",
@@ -9089,39 +9055,18 @@
         "docs/adr/0023-uploads-and-storage.md"
       ],
       "examples": [
-        "examples/uploads/src/main.ts",
         "examples/uploads/src/attachments.ts",
+        "examples/uploads/src/main.ts",
+        "examples/uploads/views/attachments.hbs",
         "examples/uploads/views/classic.hbs"
       ],
-      "securityNotes": "Downloads never fetch a URL from the request. S3 requests stay on the configured host and don't follow redirects. Stalled transfers are destroyed.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Download backpressure (pause on write()=false, resume on drain) has no slow-reader test.",
+        "Download idle timeout (sendDownload idleTimeoutMs) has no test."
+      ]
     },
     {
       "sourceKey": "548c1edf04608232576edf59663b1496f7d2ba845950577fea8ded9f96ca9fdb",
@@ -9143,7 +9088,8 @@
       "testFiles": [
         "tests/uploads-http.test.ts",
         "tests/uploads-validation.test.ts",
-        "tests/uploads-limits.test.ts"
+        "tests/uploads-s3.test.ts",
+        "tests/client-upload.test.ts"
       ],
       "docs": [
         "docs/guides/uploads.md",
@@ -9151,36 +9097,19 @@
         "docs/adr/0023-uploads-and-storage.md"
       ],
       "examples": [
-        "examples/uploads/src/main.ts",
         "examples/uploads/src/attachments.ts",
+        "examples/uploads/src/main.ts",
+        "examples/uploads/views/attachments.hbs",
         "examples/uploads/views/classic.hbs"
       ],
-      "securityNotes": "Sizes are checked before and during streaming. Nothing is decompressed.",
+      "securityNotes": "Uploads are identity-bound with single-use tokens, size/type/magic-byte checks and quotas; storage keys are generated server-side; credentials never reach browsers.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm test",
+          "command": "pnpm checkpoint:check",
           "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
+          "executedAt": "2026-11-02T09:37:01.685Z",
+          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
         }
       ],
       "outstandingIssues": []
@@ -9197,52 +9126,37 @@
       "priority": "P1",
       "package": "@nestvexa/uploads",
       "implementationFiles": [
-        "packages/uploads/package.json",
         "packages/uploads/src/s3.ts",
+        "packages/uploads/src/sigv4.ts",
         "packages/uploads/src/scanner.ts",
+        "packages/uploads/package.json",
         "scripts/boundaries.mjs"
       ],
       "testFiles": [
         "tests/uploads-s3.test.ts",
-        "tests/circuit-breaker.test.ts",
-        "scripts/boundaries.mjs"
+        "scripts/boundaries.mjs",
+        "scripts/services-check.mjs"
       ],
       "docs": [
         "docs/guides/uploads.md",
         "packages/uploads/README.md",
-        "docs/adr/0023-uploads-and-storage.md"
+        "docs/adr/0023-uploads-and-storage.md",
+        "docs/implementation/services-evidence-2026-11-02.json"
       ],
       "examples": [
-        "examples/uploads/src/main.ts",
         "examples/uploads/src/attachments.ts",
+        "examples/uploads/src/main.ts",
+        "examples/uploads/views/attachments.hbs",
         "examples/uploads/views/classic.hbs"
       ],
-      "securityNotes": "No cloud SDK is installed. Without a scanner, files are marked not-configured, and purposes that require a scan are refused.",
+      "securityNotes": "Uploads are identity-bound with single-use tokens, size/type/magic-byte checks and quotas; storage keys are generated server-side; credentials never reach browsers.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm test",
+          "command": "pnpm checkpoint:check",
           "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
+          "executedAt": "2026-11-02T09:37:01.685Z",
+          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
         }
       ],
       "outstandingIssues": []
@@ -11853,49 +11767,31 @@
       "package": "@nestvexa/realtime",
       "implementationFiles": [
         "packages/realtime/src/hub.ts",
+        "packages/realtime/src/token.ts",
         "packages/realtime/src/module.ts"
       ],
       "testFiles": [
-        "tests/realtime-hub.test.ts",
         "tests/realtime.test.ts",
-        "tests/kernel-transports.test.ts",
-        "tests/multi-tenant-isolation.test.ts"
+        "tests/browser/realtime.spec.ts"
       ],
       "docs": [
-        "docs/guides/realtime.md"
+        "docs/guides/realtime.md",
+        "packages/realtime/README.md",
+        "docs/adr/0009-realtime-backpressure.md"
       ],
       "examples": [
-        "examples/realtime-dashboard/src/main.ts"
+        "examples/starter-live/src/realtime-board.ts",
+        "examples/starter-live/views/realtime-board.hbs"
       ],
-      "securityNotes": "Subscription tokens are bound to the identity and checked per channel. Connections are checked again periodically and closed when the identity, session or permission changes.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No test for connection close on subscription-token expiry (hub expiry timer)",
+        "No test for RealtimeService.closeChannel after a permission change",
+        "No test for periodic identity revalidation (#revalidate) closing a connection when the session expires or the binding changes",
+        "Tenant authorization is whatever the host authorizeChannel encodes; no multi-tenant test"
+      ]
     },
     {
       "sourceKey": "6d62fe318a1bbbda00bab444ac603e54401fad543233c56efe4beddd0df028b7",
@@ -11947,46 +11843,34 @@
       "priority": "P1",
       "package": "@nestvexa/realtime",
       "implementationFiles": [
-        "packages/live/src/runtime.ts"
+        "packages/live/src/metadata.ts",
+        "packages/live/src/runtime.ts",
+        "packages/client/src/index.ts",
+        "packages/client/src/realtime.ts",
+        "packages/realtime/src/module.ts"
       ],
       "testFiles": [
-        "tests/live-dependencies.test.ts",
-        "tests/browser/realtime.spec.ts",
-        "tests/live-stale-revision.test.ts",
-        "tests/live-admission.test.ts"
+        "tests/realtime-live.test.ts",
+        "tests/realtime.test.ts",
+        "tests/browser/realtime.spec.ts"
       ],
       "docs": [
-        "docs/guides/realtime.md"
+        "docs/guides/realtime.md",
+        "packages/realtime/README.md",
+        "docs/adr/0009-realtime-backpressure.md"
       ],
       "examples": [
-        "examples/starter-live/src/realtime-board.ts"
+        "examples/starter-live/src/realtime-board.ts",
+        "examples/starter-live/views/realtime-board.hbs"
       ],
-      "securityNotes": "Channels come from the server component. The refresh is read-only and authorized, and unknown action names get 404.",
+      "securityNotes": "Subscriptions require identity-bound signed tokens with expiry and revocation; queues are bounded; payloads are public JSON.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm test",
+          "command": "pnpm checkpoint:check",
           "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
+          "executedAt": "2026-11-02T09:37:01.685Z",
+          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
         }
       ],
       "outstandingIssues": []
@@ -12004,50 +11888,27 @@
       "package": "@nestvexa/realtime",
       "implementationFiles": [
         "packages/realtime/src/broker.ts",
-        "packages/realtime-redis/src/realtime.ts"
+        "scripts/services-check.mjs"
       ],
       "testFiles": [
-        "tests/services/distributed.spec.ts",
-        "scripts/services-check.mjs",
         "tests/realtime.test.ts"
       ],
       "docs": [
-        "packages/realtime-redis/README.md",
-        "docs/deployment/multi-replica-redis.md",
-        "docs/adr/0032-distributed-state-and-redis.md"
+        "docs/guides/realtime.md",
+        "packages/realtime/README.md",
+        "docs/adr/0009-realtime-backpressure.md",
+        "docs/guides/production-services.md",
+        "docs/implementation/services-evidence-2026-11-02.json"
       ],
-      "examples": [
-        "examples/distributed-live/src/main.ts"
-      ],
-      "securityNotes": "Redis delivers invalidations at most once. Each replica authorizes its own subscribers.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "examples": [],
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No backplane topology example (multi-replica deployment/config showing RespRealtimeBroker behind a load balancer)",
+        "docs/guides/realtime.md, packages/realtime/README.md and docs/adr/0009-realtime-backpressure.md still say a real Redis server / separate OS processes are unverified although scripts/services-check.mjs passed against Redis 7 on 2026-11-02; update them",
+        "Real-Redis check is manual (scripts/services-check.mjs, outside pnpm test); in-suite coverage uses an in-process RESP test double"
+      ]
     },
     {
       "sourceKey": "6e37f16ac1155dea8d2b6165ef0cdcdeaf6242ec14ad5014739762052596d2a4",
@@ -12172,41 +12033,25 @@
       ],
       "testFiles": [
         "tests/realtime.test.ts",
-        "tests/realtime-hub.test.ts",
         "tests/browser/realtime.spec.ts"
       ],
       "docs": [
-        "docs/guides/realtime.md"
+        "docs/guides/realtime.md",
+        "packages/realtime/README.md",
+        "docs/adr/0009-realtime-backpressure.md"
       ],
       "examples": [
-        "examples/starter-live/src/main.ts"
+        "examples/starter-live/src/realtime-board.ts",
+        "examples/starter-live/views/realtime-board.hbs"
       ],
-      "securityNotes": "The default broker keeps events in this process. The same authorization applies in both modes.",
+      "securityNotes": "Subscriptions require identity-bound signed tokens with expiry and revocation; queues are bounded; payloads are public JSON.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm test",
+          "command": "pnpm checkpoint:check",
           "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
+          "executedAt": "2026-11-02T09:37:01.685Z",
+          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
         }
       ],
       "outstandingIssues": []
@@ -12357,49 +12202,24 @@
       "package": "stores/cache/jobs",
       "implementationFiles": [
         "packages/live/src/store.ts",
-        "packages/cache/src/cache.ts"
+        "packages/cache/src/index.ts"
       ],
       "testFiles": [
         "tests/live-protocol.test.ts",
-        "tests/live-memory.test.ts",
         "tests/cache.test.ts"
       ],
       "docs": [
-        "packages/live/README.md",
-        "docs/deployment/multi-replica-redis.md"
+        "docs/adr/0005-state-and-concurrency.md",
+        "docs/guides/live-protocol.md",
+        "packages/cache/README.md"
       ],
-      "examples": [
-        "examples/data-cache/src/app.ts"
-      ],
-      "securityNotes": "A full Live store refuses new state and never evicts a live component. The memory cache evicts its least recently used entry.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "examples": [],
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No runnable example demonstrates this requirement yet."
+      ]
     },
     {
       "sourceKey": "5d5cb2ed62707c7d185747822b2a20346a0b63f9d8fa3d0b82e2f0a7a9960f64",
@@ -12436,50 +12256,18 @@
       "id": "DATA-005",
       "priority": "P1",
       "package": "stores/cache/jobs",
-      "implementationFiles": [
-        "packages/live/src/store.ts",
-        "packages/realtime-redis/src/live-store.ts"
-      ],
-      "testFiles": [
-        "tests/live-store-contract.test.ts",
-        "tests/live-protocol.test.ts"
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
       "docs": [
-        "packages/live/README.md",
-        "docs/adr/0032-distributed-state-and-redis.md"
+        "docs/adr/0005-state-and-concurrency.md"
       ],
-      "examples": [
-        "examples/distributed-live/src/main.ts"
-      ],
-      "securityNotes": "Every store must follow the same binding, revision lock and replay rules.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No pluggable Live state store interface: the Live runtime factory requires a MemoryLiveStore instance (packages/live/src/live.module.ts); lock/revision semantics exist only inside MemoryLiveStore"
+      ]
     },
     {
       "sourceKey": "5dad7a622769afda0d7ad50c6f9b127606e6d4cad468eee3f0f2b3ef933d367a",
@@ -12493,48 +12281,24 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "packages/cache/src/cache.ts"
+        "packages/cache/src/index.ts"
       ],
       "testFiles": [
-        "tests/cache-render.test.ts",
         "tests/cache.test.ts"
       ],
       "docs": [
-        "docs/guides/caching.md",
-        "packages/cache/README.md"
+        "packages/cache/README.md",
+        "docs/guides/realtime.md"
       ],
-      "examples": [
-        "examples/data-cache/src/app.ts"
-      ],
-      "securityNotes": "Private HTML isn't stored unless the host opts in, and then it's kept per user and tenant.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "examples": [],
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Cache is a generic library; it is not wired into the HBS/Live/Inertia render pipeline",
+        "Renderer, locale, permission scope, asset version and component revision enter the key only if the caller passes them in vary; nothing enforces or derives them",
+        "No test/example of safe render-fragment caching or of the default no-cache policy for private per-user HTML"
+      ]
     },
     {
       "sourceKey": "c6c939a347a693684c5e80b8cfb4153a0875a63f30cfc7faacb15523c5887e66",
@@ -12548,48 +12312,22 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "packages/cache/src/cache.ts"
+        "packages/cache/src/index.ts"
       ],
       "testFiles": [
-        "tests/cache-render.test.ts",
         "tests/cache.test.ts"
       ],
       "docs": [
-        "docs/guides/caching.md",
-        "packages/cache/README.md"
+        "packages/cache/README.md",
+        "docs/guides/realtime.md"
       ],
-      "examples": [
-        "examples/data-cache/src/app.ts"
-      ],
-      "securityNotes": "SWR is refused for private data. Events and spans never include identities or values.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "examples": [],
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No runnable example demonstrates this requirement yet."
+      ]
     },
     {
       "sourceKey": "ffe5bed47717b05775905b35412b69a1beaa906e8f8609ef8a6f6a488485ae88",
@@ -12603,48 +12341,22 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "packages/cache/src/cache.ts"
+        "packages/cache/src/index.ts"
       ],
       "testFiles": [
-        "tests/cache-render.test.ts",
-        "scripts/services-check.mjs"
+        "tests/cache.test.ts"
       ],
       "docs": [
-        "docs/guides/caching.md",
-        "packages/cache/README.md"
+        "packages/cache/README.md",
+        "docs/guides/realtime.md"
       ],
-      "examples": [
-        "examples/data-cache/src/app.ts"
-      ],
-      "securityNotes": "Values with Live snapshots, CSRF tokens or signed island props are refused for every audience and every waiting caller.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "examples": [],
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No runnable example demonstrates this requirement yet."
+      ]
     },
     {
       "sourceKey": "8ac5f9e4df493778fe06525d5c622c7a33198ce1a57567ff3c9c389eece84b72",
@@ -12658,51 +12370,27 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "packages/realtime/src/jobs.ts",
-        "packages/actions/src/jobs.ts"
+        "packages/realtime/src/jobs.ts"
       ],
       "testFiles": [
-        "tests/realtime-jobs.test.ts",
-        "tests/actions-jobs.test.ts",
-        "tests/umbrella-dependencies.test.ts",
-        "scripts/services-check.mjs"
+        "tests/realtime.test.ts",
+        "tests/browser/realtime.spec.ts"
       ],
       "docs": [
         "docs/guides/realtime.md",
-        "packages/realtime-redis/README.md"
+        "packages/realtime/README.md",
+        "docs/adr/0009-realtime-backpressure.md"
       ],
       "examples": [
-        "examples/realtime-dashboard/src/main.ts"
+        "examples/starter-live/src/realtime-board.ts",
+        "examples/starter-live/views/realtime-board.hbs"
       ],
-      "securityNotes": "Only the owner can read or cancel a job. Redis is optional.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Section heading: DATA-010..DATA-012 not Done"
+      ]
     },
     {
       "sourceKey": "2e5ac36993515ad8773d2dc2c61bffd3e015793782ec50439aeead0606a263b4",
@@ -12716,51 +12404,28 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "packages/realtime/src/jobs.ts",
-        "packages/realtime-redis/src/realtime.ts"
+        "packages/realtime/src/jobs.ts"
       ],
       "testFiles": [
-        "tests/realtime-jobs.test.ts",
-        "tests/browser/realtime.spec.ts",
-        "scripts/services-check.mjs"
+        "tests/realtime.test.ts",
+        "tests/browser/realtime.spec.ts"
       ],
       "docs": [
         "docs/guides/realtime.md",
-        "packages/realtime-redis/README.md"
+        "packages/realtime/README.md",
+        "docs/adr/0009-realtime-backpressure.md"
       ],
       "examples": [
-        "examples/starter-live/src/main.ts",
-        "examples/realtime-dashboard/src/main.ts"
+        "examples/starter-live/src/realtime-board.ts",
+        "examples/starter-live/views/realtime-board.hbs"
       ],
-      "securityNotes": "Only the owner can read or cancel a job. Failure messages are generic.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No BullMQ/Nest queue integration and no queue adapter interface (JobRunner is a concrete in-process class)",
+        "Demo shows progress/success and a cancel button only; no failure or retry UI, and the browser test covers success only (cancel untested in browser)"
+      ]
     },
     {
       "sourceKey": "fb61d09d56431a4922010e87a5f06be4176704dc91f89292cf3c579caa4393db",
@@ -12774,50 +12439,29 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "packages/realtime/src/jobs.ts",
-        "packages/actions/src/jobs.ts"
+        "packages/realtime/src/jobs.ts"
       ],
       "testFiles": [
-        "tests/realtime-jobs.test.ts",
-        "tests/actions-jobs.test.ts",
-        "scripts/services-check.mjs"
+        "tests/realtime.test.ts"
       ],
       "docs": [
         "docs/guides/realtime.md",
-        "docs/guides/server-actions.md"
+        "packages/realtime/README.md",
+        "docs/adr/0009-realtime-backpressure.md"
       ],
       "examples": [
-        "examples/realtime-dashboard/src/main.ts"
+        "examples/starter-live/src/realtime-board.ts",
+        "examples/starter-live/views/realtime-board.hbs"
       ],
-      "securityNotes": "Another owner gets 404 for a job and can't join its channel. Idempotency keys are per owner. Spans contain no job input.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No job idempotency keys",
+        "Status expiration (retentionMs pruning) untested",
+        "No durable worker lifecycle (in-memory only, lost on restart); JobRunner.close not wired to Nest shutdown in the example",
+        "No job observability (spans/metrics)"
+      ]
     },
     {
       "sourceKey": "0fa100c35fe014a40dcf37970eedb55629b37574f0e50efc341f5f6b289facec",
@@ -12831,49 +12475,24 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "scripts/boundaries.mjs",
-        "packages/realtime-redis/src/realtime.ts"
+        "packages/realtime/src/broker.ts",
+        "packages/realtime/src/jobs.ts"
       ],
       "testFiles": [
-        "tests/umbrella-dependencies.test.ts",
-        "scripts/services-check.mjs"
+        "tests/realtime.test.ts"
       ],
       "docs": [
-        "packages/realtime-redis/README.md",
-        "docs/architecture/package-dependency-graph.md"
+        "docs/guides/realtime.md",
+        "packages/realtime/README.md",
+        "docs/adr/0009-realtime-backpressure.md"
       ],
-      "examples": [
-        "examples/starter-live/package.json"
-      ],
-      "securityNotes": "The default install includes no Redis or queue client.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "examples": [],
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Redis is not bundled by default (RespRealtimeBroker is opt-in), but no optional BullMQ adapter exists or is tested"
+      ]
     },
     {
       "sourceKey": "d6b24ece48397f7cfe1336429f53e450f492f48aaaeee782c74a7d5afc1c5e85",
@@ -12914,51 +12533,16 @@
       "id": "DATA-014",
       "priority": "P1",
       "package": "stores/cache/jobs",
-      "implementationFiles": [
-        "examples/orm-prisma/src/main.ts",
-        "examples/orm-typeorm/src/main.ts",
-        "examples/orm-drizzle/src/main.ts"
-      ],
-      "testFiles": [
-        "tests/orm-examples.test.ts"
-      ],
-      "docs": [
-        "docs/guides/auth-and-data.md"
-      ],
-      "examples": [
-        "examples/orm-prisma/src/main.ts",
-        "examples/orm-typeorm/src/main.ts",
-        "examples/orm-drizzle/src/main.ts"
-      ],
-      "securityNotes": "The author comes from the session, so a forged author is ignored. A wrong CSRF token, a missing Origin and a stolen snapshot are refused.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No Prisma, TypeORM or Drizzle examples exist"
+      ]
     },
     {
       "sourceKey": "6bd1370d2ff69d25904ff23cfce3f772b086f92dafa7e5a1b3226dfb4cce0568",
@@ -12972,48 +12556,24 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "examples/auth-passport/src/auth.ts",
-        "examples/auth-passport/src/app.ts"
+        "examples/auth-forms/src/auth.ts",
+        "packages/live/src/live.module.ts"
       ],
       "testFiles": [
-        "tests/auth-passport.test.ts"
+        "tests/browser/forms.spec.ts"
       ],
       "docs": [
-        "docs/guides/auth-and-data.md",
-        "examples/auth-passport/README.md"
+        "examples/auth-forms/README.md"
       ],
       "examples": [
-        "examples/auth-passport/src/main.ts"
+        "examples/auth-forms/README.md"
       ],
-      "securityNotes": "Sign-in uses Nest Passport and passport-jwt. A session cookie doesn't authenticate the bearer API.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No Nest Passport or JWT integration example/guide; only express-session with an illustrative hand-written scrypt policy"
+      ]
     },
     {
       "sourceKey": "275ccaa80971a4bd5a91115371992ff0b7747cee323a4c7d7bea756cdf1873e4",
@@ -13027,49 +12587,27 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "examples/auth-passport/src/auth.ts",
-        "examples/auth-passport/src/app.ts",
-        "examples/auth-passport/src/users.ts"
+        "examples/auth-forms/src/auth.ts",
+        "examples/auth-forms/src/main.ts",
+        "examples/auth-forms/src/profile.ts"
       ],
       "testFiles": [
-        "tests/auth-passport.test.ts"
+        "tests/browser/forms.spec.ts"
       ],
       "docs": [
-        "examples/auth-passport/README.md",
-        "docs/guides/auth-and-data.md"
+        "examples/auth-forms/README.md",
+        "docs/guides/forms.md"
       ],
       "examples": [
-        "examples/auth-passport/src/main.ts"
+        "examples/auth-forms/README.md"
       ],
-      "securityNotes": "Passwords use argon2id. Signing in or out changes the session ID. Verification and reset links are single use, and a reset revokes existing sessions and JWTs.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Auth starter lacks password reset and email verification flows",
+        "No vetted-provider (Passport/OIDC) pattern; auth policy covered only by the browser forms spec"
+      ]
     },
     {
       "sourceKey": "06852caf19547347430e60c28b59e1af0fb72e31d4fc90ee8805e20e90c3fd5b",
@@ -13083,49 +12621,21 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "packages/core/src/context.ts",
-        "packages/live/src/kernel.ts",
-        "packages/actions/src/kernel.ts"
+        "packages/live/src/live.module.ts",
+        "packages/actions/src/options.ts",
+        "packages/realtime/src/module.ts",
+        "packages/uploads/src/options.ts"
       ],
-      "testFiles": [
-        "tests/kernel-transports.test.ts",
-        "tests/multi-tenant-isolation.test.ts"
-      ],
-      "docs": [
-        "docs/guides/auth-and-data.md"
-      ],
-      "examples": [
-        "examples/multi-tenant/src/workspace.ts"
-      ],
-      "securityNotes": "The server works out the user and tenant and ignores or refuses forged tenants. Each transport checks its policy again.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
-      "outstandingIssues": []
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "Each transport (Live, actions, realtime, uploads) takes its own identity resolver; no shared user-context abstraction covering MVC, Inertia and islands",
+        "No cross-transport test proving one logged-in user context and server-side policy recheck everywhere"
+      ]
     },
     {
       "sourceKey": "dbe18b795fc4376894aeb1c6cbdd42c719c7cc0797dde57eff461bf61b4a4596",
@@ -14571,54 +14081,13 @@
       "id": "SEC-009",
       "priority": "P0",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/live/src/store.ts",
-        "packages/realtime-redis/src/live-store.ts",
-        "packages/live/src/runtime.ts"
-      ],
-      "testFiles": [
-        "tests/live-store-contract.test.ts",
-        "tests/live-protocol.test.ts",
-        "tests/live-admission.test.ts",
-        "tests/live-asset-version.test.ts",
-        "tests/live-sensitive-state.test.ts"
-      ],
-      "docs": [
-        "docs/adr/0032-distributed-state-and-redis.md",
-        "docs/security/threat-model.md",
-        "packages/realtime-redis/README.md"
-      ],
-      "examples": [
-        "examples/distributed-live/src/main.ts"
-      ],
-      "securityNotes": "This uses the row's other option: state stays on the server behind random 256-bit tokens. Bindings are compared in constant time. Redis records can be encrypted with AES-256-GCM, with key rotation.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -14672,51 +14141,13 @@
       "id": "SEC-012",
       "priority": "P0",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/core/src/http-bounds.ts",
-        "packages/uploads/src/download.ts"
-      ],
-      "testFiles": [
-        "tests/proxy-host-routing.test.ts",
-        "tests/uploads-http.test.ts",
-        "tests/cache-poisoning.test.ts"
-      ],
-      "docs": [
-        "docs/deployment/csp-and-headers.md",
-        "docs/deployment/reverse-proxy.md",
-        "docs/security/hardening.md"
-      ],
-      "examples": [
-        "examples/live-counter/src/main.ts"
-      ],
-      "securityNotes": "The host sets global headers and TLS. Nestvexa adds safe headers to its downloads. Origin checks stay exact with or without a trusted proxy.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -14790,53 +14221,13 @@
       "id": "SEC-015",
       "priority": "P0",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/live/src/store.ts",
-        "packages/live/src/runtime.ts",
-        "packages/actions/src/runtime.ts"
-      ],
-      "testFiles": [
-        "tests/live-action-options.test.ts",
-        "tests/actions-http.test.ts",
-        "tests/browser/runtime-resilience.spec.ts",
-        "tests/browser/confirmation.spec.ts",
-        "tests/client-directive-combinations.test.ts"
-      ],
-      "docs": [
-        "docs/adr/0031-live-protocol-evolution-and-action-replay.md",
-        "docs/guides/server-actions.md"
-      ],
-      "examples": [
-        "examples/actions-basic/README.md"
-      ],
-      "securityNotes": "Old revisions run nothing. Only idempotent actions are retried, with the same request ID. Confirmation never replaces CSRF or authorization.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -14930,53 +14321,13 @@
       "id": "SEC-020",
       "priority": "P0",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/live/src/store.ts",
-        "packages/live/src/runtime.ts"
-      ],
-      "testFiles": [
-        "tests/live.test.ts",
-        "tests/live-protocol.test.ts",
-        "tests/live-instance-scope.test.ts",
-        "tests/live-store-contract.test.ts",
-        "tests/multi-tenant-isolation.test.ts",
-        "tests/browser/showcase.spec.ts"
-      ],
-      "docs": [
-        "docs/security/threat-model.md",
-        "docs/adr/0032-distributed-state-and-redis.md"
-      ],
-      "examples": [
-        "examples/multi-tenant/src/workspace.ts"
-      ],
-      "securityNotes": "Unknown, expired and stolen snapshots all return the same error, so it doesn't reveal which check failed.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -15050,47 +14401,13 @@
       "id": "SEC-024",
       "priority": "P0",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/inertia/src/request.ts",
-        "packages/inertia/src/redirect.ts"
-      ],
-      "testFiles": [
-        "tests/inertia-security.test.ts"
-      ],
-      "docs": [
-        "docs/guides/inertia.md"
-      ],
-      "examples": [
-        "examples/inertia-basic/src/main.ts"
-      ],
-      "securityNotes": "Malformed headers get 400 before the handler runs. Redirects must be relative or allowlisted.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -15104,54 +14421,13 @@
       "id": "SEC-025",
       "priority": "P0",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/uploads/src/service.ts",
-        "packages/uploads/src/filename.ts",
-        "packages/uploads/src/inspect.ts"
-      ],
-      "testFiles": [
-        "tests/uploads-http.test.ts",
-        "tests/uploads-s3.test.ts",
-        "tests/multi-tenant-isolation.test.ts"
-      ],
-      "docs": [
-        "docs/guides/uploads.md",
-        "packages/uploads/README.md",
-        "docs/adr/0023-uploads-and-storage.md"
-      ],
-      "examples": [
-        "examples/uploads/src/main.ts",
-        "examples/uploads/src/attachments.ts",
-        "examples/uploads/views/classic.hbs"
-      ],
-      "securityNotes": "Names, bytes and sizes are checked, as are the token's owner, tenant and purpose.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -15185,54 +14461,13 @@
       "id": "SEC-027",
       "priority": "P0",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/live/src/store.ts",
-        "packages/actions/src/runtime.ts",
-        "packages/realtime/src/hub.ts"
-      ],
-      "testFiles": [
-        "tests/browser/runtime-resilience.spec.ts",
-        "tests/client-directive-combinations.test.ts",
-        "tests/actions-http.test.ts",
-        "tests/live-action-options.test.ts",
-        "tests/live-stale-revision.test.ts",
-        "tests/realtime.test.ts"
-      ],
-      "docs": [
-        "docs/adr/0031-live-protocol-evolution-and-action-replay.md",
-        "docs/guides/server-actions.md"
-      ],
-      "examples": [
-        "examples/actions-basic/README.md"
-      ],
-      "securityNotes": "Old replies and revisions are refused. Duplicate payments charge once, and a resync never reruns an action.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -15286,49 +14521,13 @@
       "id": "SEC-030",
       "priority": "P0",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/cache/src/cache.ts",
-        "packages/inertia/src/interceptor.ts"
-      ],
-      "testFiles": [
-        "tests/cache-poisoning.test.ts",
-        "tests/cache-render.test.ts"
-      ],
-      "docs": [
-        "docs/guides/caching.md",
-        "packages/cache/README.md"
-      ],
-      "examples": [
-        "examples/data-cache/src/app.ts"
-      ],
-      "securityNotes": "Inertia JSON responses vary on every header that selects their content. Concurrent private requests stay separate per user and tenant.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -21667,51 +20866,13 @@
       "id": "PHASE-086",
       "priority": "P1",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/react/src/client.ts",
-        "packages/react/src/ssr.ts",
-        "packages/react/src/pages.ts",
-        "packages/vite/src/pages.ts"
-      ],
-      "testFiles": [
-        "tests/react-adapter.test.ts",
-        "tests/browser/inertia-react.spec.ts",
-        "tests/browser/inertia-framework-suite.ts"
-      ],
-      "docs": [
-        "docs/guides/react.md"
-      ],
-      "examples": [
-        "examples/inertia-react/client/app.tsx"
-      ],
-      "securityNotes": "Only pages in the build-time registry load: a traversal name, an unknown name and a module that is not a component are rejected (tests/react-adapter.test.ts). SSR escapes a </script><script> payload in both the page JSON and the markup. A failing page falls back to client rendering, or returns 500 in strict mode.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -21745,30 +20906,14 @@
       "id": "PHASE-088",
       "priority": "P1",
       "package": "cross-package",
-      "implementationFiles": [
-        "examples/inertia-react/src/main.ts",
-        "examples/inertia-react/src/documents.ts",
-        "examples/inertia-react/src/features.ts"
-      ],
-      "testFiles": [
-        "tests/browser/inertia-react.spec.ts",
-        "tests/browser/inertia-react-features.spec.ts",
-        "tests/browser/inertia-framework-suite.ts",
-        "tests/browser/inertia-forms-uploads.ts"
-      ],
-      "docs": [
-        "docs/guides/react.md"
-      ],
-      "examples": [
-        "examples/inertia-react/client/layouts/AppLayout.tsx",
-        "examples/inertia-react/client/pages/Home.tsx"
-      ],
-      "securityNotes": "A write without the XSRF header gets 403, and disallowed file types are refused. The documents form submits an opaque upload token instead of the file, and a forged token is refused.",
-      "state": "InProgress",
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
       "validationEvidence": [],
-      "outstandingIssues": [
-        "Evidence not confirmed: The second review cited examples/inertia-react/src/features.ts without opening it and had read main.ts only from line 60. No missing behaviour is known; confirm the evidence before marking this Done again."
-      ]
+      "outstandingIssues": []
     },
     {
       "sourceKey": "f09124860defe232c07e9c68f417d3f0dea803345fc927bc040b69421c264ecb",
@@ -21781,32 +20926,14 @@
       "id": "PHASE-089",
       "priority": "P1",
       "package": "cross-package",
-      "implementationFiles": [
-        "examples/inertia-react/src/page-types.ts",
-        "examples/inertia-react/src/features.ts",
-        "packages/cli/src/routes.ts",
-        "packages/inertia/src/resolver.ts"
-      ],
-      "testFiles": [
-        "tests/cli-routes.test.ts",
-        "tests/inertia-reauthorization.test.ts",
-        "tests/browser/inertia-react-features.spec.ts",
-        "tests/browser/inertia-feature-tour.ts",
-        "tests/vite-builds.test.ts"
-      ],
-      "docs": [
-        "docs/guides/react.md"
-      ],
-      "examples": [
-        "examples/inertia-react/client/actions.ts",
-        "examples/inertia-react/client/pages/Features/Actions.tsx"
-      ],
-      "securityNotes": "Guards and ownership checks run again on every partial reload, on Express and Fastify. After revocation the request gets 403, and another user's resource gives 404; neither runs a prop factory. Headers cannot select a prop the handler withheld. The action endpoint returns 403 for a missing CSRF token or a foreign origin.",
-      "state": "InProgress",
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
       "validationEvidence": [],
-      "outstandingIssues": [
-        "Evidence not confirmed: The cited guide (react.md) does not cover typed route links, and the second review had read routes.ts and resolver.ts only in part. No missing behaviour is known; confirm the evidence before marking this Done again."
-      ]
+      "outstandingIssues": []
     },
     {
       "sourceKey": "7aa8a697303a83d1faebfbcd5b0813a7d89f1de733c4efc42dce6f6670fd7255",
@@ -21939,50 +21066,13 @@
       "id": "PHASE-096",
       "priority": "P1",
       "package": "cross-package",
-      "implementationFiles": [
-        "packages/vue/src/ssr.ts",
-        "examples/inertia-vue/vite.config.ts"
-      ],
-      "testFiles": [
-        "tests/browser/inertia-vue.spec.ts",
-        "tests/browser/inertia-framework-suite.ts",
-        "tests/browser/inertia-feature-smoke.ts",
-        "tests/vite-builds.test.ts"
-      ],
-      "docs": [
-        "docs/guides/vue.md"
-      ],
-      "examples": [
-        "examples/inertia-vue/README.md"
-      ],
-      "securityNotes": "Hydration causes no console, page or CSP errors. Form posts send the XSRF header, and posts without it get 403.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm test",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:coverage",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T09:47:06Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:e2e",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T10:23:16Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        },
-        {
-          "command": "pnpm test:services",
-          "exitCode": 0,
-          "executedAt": "2026-11-30T08:56:27Z",
-          "report": "docs/implementation/ci-evidence-5287fc3.json"
-        }
-      ],
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
+      "validationEvidence": [],
       "outstandingIssues": []
     },
     {
@@ -22056,30 +21146,14 @@
       "id": "PHASE-100",
       "priority": "P1",
       "package": "cross-package",
-      "implementationFiles": [
-        "examples/inertia-svelte/src/main.ts",
-        "examples/inertia-svelte/src/documents.ts",
-        "examples/inertia-svelte/src/features.ts"
-      ],
-      "testFiles": [
-        "tests/browser/inertia-svelte.spec.ts",
-        "tests/browser/inertia-framework-suite.ts",
-        "tests/browser/inertia-feature-smoke.ts",
-        "tests/browser/inertia-forms-uploads.ts"
-      ],
-      "docs": [
-        "docs/guides/svelte.md"
-      ],
-      "examples": [
-        "examples/inertia-svelte/client/pages/Files/Documents.svelte",
-        "examples/inertia-svelte/client/pages/Broken.svelte"
-      ],
-      "securityNotes": "A write without the XSRF header gets 403. A refused file type never gets an upload token, and a forged token is refused when the form is submitted.",
-      "state": "InProgress",
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
       "validationEvidence": [],
-      "outstandingIssues": [
-        "Evidence not confirmed: The cited guide (svelte.md) does not cover uploads, form validation or versioning, and the second review had not opened the Svelte features.ts or read the first part of main.ts. No missing behaviour is known; confirm the evidence before marking this Done again."
-      ]
+      "outstandingIssues": []
     },
     {
       "sourceKey": "277c596a3d8ebc72afc7391691684c1d768ba2a53e63c29df9696ee36e5ee4ca",
@@ -22172,31 +21246,14 @@
       "id": "PHASE-105",
       "priority": "P1",
       "package": "cross-package",
-      "implementationFiles": [
-        "examples/hybrid-dashboard/src/main.ts",
-        "packages/islands/src/index.ts",
-        "packages/islands/src/client.ts"
-      ],
-      "testFiles": [
-        "tests/browser/islands.spec.ts",
-        "tests/browser/islands-vite.spec.ts",
-        "tests/browser/integration-matrix.spec.ts",
-        "tests/islands-bundle.test.ts"
-      ],
-      "docs": [
-        "docs/guides/islands.md",
-        "docs/architecture/overview.md"
-      ],
-      "examples": [
-        "examples/hybrid-dashboard/README.md",
-        "examples/integration-matrix/README.md"
-      ],
-      "securityNotes": "Item text is escaped in SSR (islands-bundle.test.ts) and in the browser. The response nonce and the CSP-violation check are asserted for islands-vite, not for the hybrid dashboard.",
-      "state": "InProgress",
+      "implementationFiles": [],
+      "testFiles": [],
+      "docs": [],
+      "examples": [],
+      "securityNotes": "",
+      "state": "Pending",
       "validationEvidence": [],
-      "outstandingIssues": [
-        "Evidence not confirmed: The second review cited docs/architecture/overview.md without opening it and had read only the first 150 lines of islands-vite.spec.ts. No missing behaviour is known; confirm the evidence before marking this Done again."
-      ]
+      "outstandingIssues": []
     },
     {
       "sourceKey": "5be21d61e6de0482ed20e138ddfbf686b365587caff686501fc698092700972a",
