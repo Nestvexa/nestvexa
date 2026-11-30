@@ -14,7 +14,10 @@ export class HomeController {
   async home(@Req() request: object) {
     const { extensions } = await this.contexts.create(request);
     // Extension values stay on the server; the page picks what it shows.
-    return { title: 'Extensions', release: extensions['release-info']?.['release'] };
+    return {
+      title: 'Extensions',
+      release: extensions['release-info']?.['release'],
+    };
   }
 
   @Get('api/health')

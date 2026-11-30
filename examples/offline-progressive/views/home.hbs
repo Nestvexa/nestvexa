@@ -27,12 +27,7 @@
     Notes you save while offline wait on this device and are sent when the
     connection is back.
   </p>
-  <form
-    id="note-form"
-    method="post"
-    action="/notes"
-    data-nv-queue="notes.save"
-  >
+  <form id="note-form" method="post" action="/notes" data-nv-queue="notes.save">
     <input type="hidden" name="_csrf" value="{{csrf}}" />
     <label for="note-text">Quick note</label>
     <input id="note-text" name="text" required maxlength="200" />

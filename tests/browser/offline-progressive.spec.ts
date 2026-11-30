@@ -288,9 +288,9 @@ test('queued sends need the CSRF token, an allowed route and the same identity',
       headers: { 'idempotency-key': 'abcdefghijklmnopqrst', ...headers },
       maxRedirects: 0,
     });
-  expect(
-    (await send({ 'x-nestvexa-offline-scope': scope })).status(),
-  ).toBe(403);
+  expect((await send({ 'x-nestvexa-offline-scope': scope })).status()).toBe(
+    403,
+  );
   const foreign = await send({
     'x-nestvexa-csrf': csrf,
     'x-nestvexa-offline-scope': 'A'.repeat(32),

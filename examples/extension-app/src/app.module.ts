@@ -8,7 +8,11 @@ const views = fileURLToPath(new URL('../views', import.meta.url));
 
 @Module({
   imports: [
-    NestvexaModule.forRoot({ views: { root: views, layout: 'layout' } }, undefined, nestvexaKernel),
+    NestvexaModule.forRoot(
+      { views: { root: views, layout: 'layout' } },
+      undefined,
+      nestvexaKernel,
+    ),
   ],
   controllers: [HomeController],
 })
