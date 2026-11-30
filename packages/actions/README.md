@@ -349,18 +349,25 @@ getter; default `<meta name="nestvexa-csrf" content>`), `csrfHeader`,
   `stream?.channel`. `client.job(idOrTicket)` re-attaches after a reload.
 - `settle(promise)` returns `{ ok: true, data } | { ok: false, error: ActionFailure<Field> }`
   where `error.issues[n].path[0]` is typed as the action's input field union.
-- `createActionController(method, { initialData, optimistic, abortPrevious, onSuccess, onError })`
+- `createActionController(method, { initialData, optimistic, abortPrevious, onSuccess, onError, onConflict })`
   is the framework-neutral state machine behind the generated bindings:
-  `getSnapshot()` (`status`, `pending`, `data`, `error`, `optimistic`),
+  `getSnapshot()` (`status`, `pending`, `data`, `error`, `optimistic`,
+  `conflict`),
   `subscribe` (Svelte store contract), `listen` (no immediate call),
   `run(...)` (never rejects for action failures), `reset()`, `abort()`.
   Optimistic data is rolled back on failure or abort; a newer call aborts the
-  previous one by default and stale results are ignored.
+  previous one by default and stale results are ignored. `conflict` is true
+  only for a `409 CONFLICT` (`status` stays `error`; a cancelled job is not
+  one), and `onConflict(error, input, current)` then runs after `onError`,
+  with the rolled-back data.
 - `bindActionElement(element, method, { input, event?, onSettled, ...controllerOptions })`
   binds a server-rendered form or button (Live/HBS pages): `aria-busy` and
   `data-nv-action-state` reflect the call, issues set `aria-invalid` on
   `[name=<field>]` and fill `[data-nv-error-for=<field>]` with text, and a
-  bubbling `nv:action` event carries the outcome. Returns an unbind function.
+  bubbling `nv:action` event carries the outcome. A 409 conflict also sets
+  `data-nv-action-conflict`, unhides the form's `[data-nv-conflict]` elements
+  until the next attempt, and adds `conflict: true` to the event. Returns an
+  unbind function.
 - `isActionClientError` also recognizes errors created by another bundled copy
   of the client (for example inside a separately built island chunk).
 

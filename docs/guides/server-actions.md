@@ -190,6 +190,33 @@ generated `CartAddItemError` type is `ActionFailure<'productId' | 'quantity'>`,
 so validation issues are typed by field. `settle(promise)` gives the same
 discriminated result for plain calls.
 
+### Conflicts (409)
+
+When the server refuses a change because the data moved on
+(`throw ActionError.conflict(...)`), every binding rolls back the optimistic
+value and sets `conflict: true`. `status` is still `error`, so existing error
+handling keeps working. Use `onConflict(error, input, current)` to reload or
+merge: `input` is what the user tried to save and `current` is the rolled-back
+data, which may be older than the server's. Nothing is retried or merged for
+you.
+
+Idempotency refusals are also `409 CONFLICT`. Check `error.reason`
+(`IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_MISMATCH`) before asking the user to
+merge. A cancelled job has code `CONFLICT` but status 200, so it isn't a
+conflict here.
+
+On Live/HBS pages, put a hidden notice in the form. The binding shows it on a
+conflict and hides it on the next attempt:
+
+```html
+<p data-nv-conflict role="alert" hidden>
+  Someone else changed this. Reload to see the latest version.
+</p>
+```
+
+The form also gets a `data-nv-action-conflict` attribute for styling, and the
+`nv:action` event detail has `conflict: true`.
+
 ## 6. Long-running work: job tickets
 
 Declare `@ServerAction({ id: 'export-report', job: true })` and return
