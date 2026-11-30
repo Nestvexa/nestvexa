@@ -1,6 +1,7 @@
 /**
  * PHASE-066/069: a Services CI job must fail unless its own target was
- * tested. `NESTVEXA_SERVICES_REQUIRED` names that section. The real script
+ * tested. `NESTVEXA_SERVICES_REQUIRED` lists the sections (comma list) that
+ * must run. The real script
  * runs here against closed ports and a small in-process clamd double.
  */
 import { spawn } from 'node:child_process';
@@ -124,7 +125,14 @@ describe('services check required section', { timeout: 120_000 }, () => {
       passed: false,
       services: [{ name: 'clamd', passed: true }],
     });
-    expect(other.stderr).toContain('"s3" did not run');
+    expect(other.stderr).toContain('Required sections did not run: s3');
+    // Every listed section must run, not just one of them.
+    const both = await check({
+      NESTVEXA_SERVICES_REQUIRED: 'clamd, s3',
+      ...variables,
+    });
+    expect(both.code).toBe(1);
+    expect(both.stderr).toContain('Required sections did not run: s3');
     // The same run passes when its own section is the required one.
     const own = await check({
       NESTVEXA_SERVICES_REQUIRED: 'clamd',

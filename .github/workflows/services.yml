@@ -76,6 +76,8 @@ jobs:
           --health-retries 24
     env:
       NESTVEXA_SERVICES_REQUIRED: s3
+      # This job installs no browser, so it runs no browser sections.
+      NESTVEXA_SERVICES_BROWSER: '0'
       NESTVEXA_S3_ENDPOINT: http://127.0.0.1:9000
       NESTVEXA_S3_BUCKET: nestvexa-check
       NESTVEXA_S3_ACCESS_KEY: nestvexa
