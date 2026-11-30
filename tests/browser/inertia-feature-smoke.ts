@@ -174,11 +174,10 @@ export function defineClientOnlySuite({
     test('a partial reload does not count as a visit in the session', async ({
       request,
     }) => {
-      // Home used to increase its session counter on partial reloads too. The
-      // slow deferred `stats` answer then saved the session copy it had loaded
-      // and could drop errors or flash messages written meanwhile. This checks
-      // that write directly, one awaited request at a time: racing the requests
-      // instead depends on which one loads the session first.
+      // Home used to increase its session counter on partial reloads too, so a
+      // slow one saved a stale session. This checks only the counter, one
+      // awaited request at a time. It does not cover a partial reload that
+      // reads the read-once errors before the page does.
       const html = await (await request.get(`${base}/`)).text();
       const data: unknown = JSON.parse(
         /<script data-page="app"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ??

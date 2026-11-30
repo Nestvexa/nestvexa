@@ -108,9 +108,9 @@ class PagesController {
   @InertiaPage('Home')
   home(@Req() request: SessionRequest) {
     // A partial reload (the deferred `stats`, the optional `extra`) is not a
-    // new visit, and it must not write the session: express-session saves the
-    // copy it loaded when the slow deferred response ends, which would
-    // overwrite flash messages and validation errors written meanwhile.
+    // new visit and must not change the session: express-session saves the
+    // copy it loaded when the slow response ends, which can overwrite
+    // validation errors that another request wrote meanwhile.
     if (request.headers['x-inertia-partial-data'] === undefined)
       request.session.visits = (request.session.visits ?? 0) + 1;
     return {
