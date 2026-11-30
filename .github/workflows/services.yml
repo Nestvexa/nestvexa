@@ -44,7 +44,8 @@ jobs:
             test-results/
   # S3Storage against a real S3-compatible server (the `s3` section of
   # scripts/services-check.mjs). SeaweedFS 4.55; the credentials belong to this
-  # job's disposable container only.
+  # job's disposable container only. The script imports every section's
+  # packages when it starts, so realtime-redis is built here too.
   s3:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -66,6 +67,7 @@ jobs:
           --health-start-period 30s
           --health-retries 24
     env:
+      NESTVEXA_SERVICES_REQUIRED: s3
       NESTVEXA_S3_ENDPOINT: http://127.0.0.1:9000
       NESTVEXA_S3_BUCKET: nestvexa-check
       NESTVEXA_S3_ACCESS_KEY: nestvexa
@@ -106,6 +108,7 @@ jobs:
           --health-start-period 360s
           --health-retries 30
     env:
+      NESTVEXA_SERVICES_REQUIRED: clamd
       NESTVEXA_CLAMD_HOST: 127.0.0.1
       NESTVEXA_CLAMD_PORT: '3310'
     steps:

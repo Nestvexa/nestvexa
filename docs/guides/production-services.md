@@ -59,7 +59,11 @@ service container:
 
 The `s3` and `clamav` jobs build only the packages that
 `scripts/services-check.mjs` imports, and each uploads its own
-`services.json`. They were added without a local run: until one of their CI
+`services.json`. The script imports the Redis packages when it starts, so
+those jobs build `@nestvexa/realtime-redis` as well. Each job sets
+`NESTVEXA_SERVICES_REQUIRED` (`s3` or `clamd`), so it fails if that section
+did not run, even when another section passed. They were added without a local
+run: until one of their CI
 runs is green, the latest evidence for these two services is the 2026-11-02 run
 above. To update an image, change its version and digest together.
 

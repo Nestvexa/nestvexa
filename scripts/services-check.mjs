@@ -1450,8 +1450,19 @@ if (env.NESTVEXA_CLAMD_PORT)
     step('EICAR test file reported infected: ' + (infected.signature ?? ''));
   });
 
+// A CI job names the section it exists for: other sections passing is not
+// proof that its own target was tested.
+const required = env.NESTVEXA_SERVICES_REQUIRED;
+const requiredRan =
+  !required || report.services.some((entry) => entry.name === required);
+if (!requiredRan)
+  console.error(
+    `Required service section "${required}" did not run: check its environment variables.`,
+  );
 report.passed =
-  report.services.length > 0 && report.services.every((s) => s.passed);
+  report.services.length > 0 &&
+  report.services.every((s) => s.passed) &&
+  requiredRan;
 await mkdir('artifacts/reports', { recursive: true });
 await writeFile(
   'artifacts/reports/services.json',

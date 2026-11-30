@@ -168,7 +168,7 @@ class Pages {
     )
       throw new ForbiddenException();
     const owner = ownerOf(request);
-    const result = await noteReplay.run(
+    const result = await noteReplay.run<unknown>(
       {
         method: request.method,
         path: request.path,
