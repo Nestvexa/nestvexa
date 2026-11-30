@@ -1,0 +1,1133 @@
+{
+  "reviewedCommit": "1bf56b7bc249e76f842ae926360425d7a258a929",
+  "evidence": "docs/implementation/ci-evidence-5287fc3.json",
+  "note": "Internal review, not an independent one. A script checked that each quote is in the code at the reviewed commit and at the commit with green CI. The script cannot judge whether a quote proves its clause; a second reviewer and the coordinator judged that.",
+  "rows": {
+    "LIVE-006": {
+      "checked": "Read in full: computed.ts, live-computed.test.ts, live-computed-integration.test.ts, browser/computed.spec.ts, computed-values.md, ADR 0014, startup-panel.ts and live-counter/src/main.ts. Read in part: metadata.ts (128-187, 595-719, 985-1184) and runtime.ts (890-1039, 1480-1557). A search for \"async get\" in the docs, package READMEs and root README found only the guide sentence quoted here. A search of those files and the example TypeScript for \"async get name(\" found nothing. Vitest includes the quoted test.",
+      "clauses": [
+        {
+          "clause": "@Computed({ cache? })",
+          "why": "Caching is on by default and stores one entry. With cache: false nothing is stored, so both reads run the getter (1, then 2). The default test shows that a repeated read is reused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/computed.ts",
+              "start": 101,
+              "end": 108,
+              "quote": "if (definition.cache) entries.set(name, { key, value, expires: clock() + (definition.ttl ?? Infinity), });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 402,
+              "end": 413,
+              "quote": "expect(instance.total).toBe(1); expect(instance.total).toBe(2);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 364,
+              "end": 368,
+              "quote": "expect(instance.total.tags).toEqual(['first']); expect(instance.calls).toBe(1);"
+            }
+          ]
+        },
+        {
+          "clause": "@Computed({ ttl? })",
+          "why": "An entry is reused only before it expires. With ttl 10, the value is reused at 9 and recomputed at 10. Invalid ttl values are refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/computed.ts",
+              "start": 84,
+              "end": 90,
+              "quote": "if (previous && previous.key === key && clock() < previous.expires) {"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 391,
+              "end": 400,
+              "quote": "clock = 9; expect(first.total).toBe(2); expect(second.total).toBe(2); clock = 10; expect(first.total).toBe(3);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 121,
+              "end": 148,
+              "quote": "{ ttl: 0 }, { ttl: 60_001 }, { ttl: NaN }, { ttl: Infinity }, { ttl: 0.5 }, { timeoutMs: 1 }, { async: true, timeoutMs: 0 }, { async: true, timeoutMs: 300_001 }, { async: true, timeoutMs: NaN }, { async: true, timeoutMs: 1.5 }, { cache: false, ttl: 1 }, { cache: false, dependencies: [] }, { dependencies: 'count' }, { dependencies: ['count', 'count'] }, { dependencies: ['constructor'] }, { dependencies: ['a.b'] }, { dependencies: [null] }, { dependencies: Array.from({ length: 65 }, (_, index) => 'f' + index) }, ])('rejects malformed or ineffective options %#', (options) => { expect(() => Reflect.apply(Computed, undefined, [options])).toThrow();"
+            }
+          ]
+        },
+        {
+          "clause": "@Computed({ dependencies? })",
+          "why": "Only the declared fields form the cache key. Changing an unrelated field keeps the value; changing count recomputes it. A dependency that is not declared state is refused at registration.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/computed.ts",
+              "start": 58,
+              "end": 68,
+              "quote": "for (const field of entry.dependencies ?? component.states.keys()) {"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/metadata.ts",
+              "start": 1068,
+              "end": 1072,
+              "quote": "`Computed ${name} dependency ${field} must be declared state`,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 391,
+              "end": 400,
+              "quote": "first.unrelated++; clock = 9; expect(first.total).toBe(2);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 397,
+              "end": 400,
+              "quote": "expect(first.total).toBe(3); first.count++; expect(first.total).toBe(5);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 217,
+              "end": 223,
+              "quote": "expect(() => definition(Unknown)).toThrow('declared state');"
+            }
+          ]
+        },
+        {
+          "clause": "support sync getter",
+          "why": "Without async, only a getter is accepted; a method is refused. The example and the memoization test use sync getters.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/metadata.ts",
+              "start": 679,
+              "end": 688,
+              "quote": "const read: unknown = normalized.async ? descriptor.value : descriptor.get;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 170,
+              "end": 177,
+              "quote": "Computed()({}, 'total', { value() { return 1; }, }), ).toThrow('getter');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 369,
+              "end": 373,
+              "quote": "instance.count++; expect(instance.total.count).toBe(2);"
+            },
+            {
+              "kind": "example",
+              "file": "examples/live-counter/src/main.ts",
+              "start": 91,
+              "end": 93,
+              "quote": "@Computed() get doubled(): number { return this.count * 2;"
+            }
+          ]
+        },
+        {
+          "clause": "explicitly async computed method APIs",
+          "why": "Async needs async: true on a method with no arguments. The runtime waits for it before rendering. The test checks one shared evaluation and separate copies of the result, and refuses a getter with async: true. The HTTP test renders the awaited value.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/metadata.ts",
+              "start": 680,
+              "end": 688,
+              "quote": "'@Computed requires a synchronous getter or async:true zero-argument method',"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 1005,
+              "end": 1011,
+              "quote": "model[name] = await Reflect.apply(value, instance, []);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 178,
+              "end": 184,
+              "quote": "Computed({ async: true })({}, 'total', { get() { return 1; }, }), ).toThrow('method');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 562,
+              "end": 574,
+              "quote": "expect(await second).toEqual({ tags: ['safe'] });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed-integration.test.ts",
+              "start": 314,
+              "end": 321,
+              "quote": "expect(mounted.html).toContain('<output>2</output><p>alice:1</p>');"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-live/src/startup-panel.ts",
+              "start": 10,
+              "end": 13,
+              "quote": "@Computed({ async: true, dependencies: ['loads', 'refreshes'] }) async activitySummary(): Promise<string> {"
+            }
+          ]
+        },
+        {
+          "clause": "don't present `async get` as valid TypeScript",
+          "kinds": ["doc", "implementation", "test"],
+          "kindsReason": "This clause is about what the docs say, so a doc quote is needed too. The code and test show that a getter returning a Promise is refused.",
+          "why": "The guide says this syntax does not exist and points to async: true. A getter that returns a Promise fails with that advice.",
+          "proof": [
+            {
+              "kind": "doc",
+              "file": "docs/guides/computed-values.md",
+              "start": 29,
+              "end": 32,
+              "quote": "There is no valid TypeScript `async get` syntax. A promise returned by a synchronous getter is rejected;"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/computed.ts",
+              "start": 94,
+              "end": 100,
+              "quote": "'Computed getters must be synchronous; use an async:true method',"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 445,
+              "end": 454,
+              "quote": "expect(() => setup(Wrong).instance.value).toThrow('synchronous');"
+            }
+          ]
+        }
+      ]
+    },
+    "LIVE-008": {
+      "checked": "Read in full: state-context.ts, url-state.ts, live-state-context.test.ts, live-state-context-integration.test.ts, client-url-state.test.ts, browser/activity.spec.ts, browser/projects.spec.ts, url-session-state.md and activity-panel.ts. Read in part: runtime.ts (1558-1867), client-pure-source.test.ts (325-402, the whole applyUrlEffects suite) and client/src/index.ts (1540-2169, including where the client applies URL changes). REPLACE: no real browser test checks that replace adds no history entry. The quoted test uses a stand-in window. projects.spec.ts (read in full) and live-crud.spec.ts (1-116) check only that replace fields change the URL; going Back there follows a page link. In the other browser specs that open apps with replace fields, a search found no Back, Forward or history check. This row does not ask for a real browser test (PROT-020 does, for its own list). A real browser test covers push and Back (activity.spec.ts). client-url-state.test.ts is no longer listed, as it tests only client parsing. The quoted tests run in CI through Vitest, except activity.spec.ts, which runs through Playwright.",
+      "clauses": [
+        {
+          "clause": "@Url({ key? })",
+          "why": "The key renames the query parameter and defaults to the field name. The test sets a field through ?q= and another through its own name; unknown keys change nothing. Duplicate keys are refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/state-context.ts",
+              "start": 113,
+              "end": 119,
+              "quote": "key: selected.key ?? field, history: selected.history ?? 'replace',"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/state-context.ts",
+              "start": 316,
+              "end": 318,
+              "quote": "const values = parameters.getAll(entry.key);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 181,
+              "end": 192,
+              "quote": "expect(sample.instance.query).toBe('بحث'); expect(sample.instance.page).toBe(2);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 139,
+              "end": 147,
+              "quote": "collectStateContext(Duplicate, definition(Duplicate).states), ).toThrow('Duplicate');"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/url-session-state.md",
+              "start": 44,
+              "end": 44,
+              "quote": "Only registered aliases are read. Duplicate values for a registered key, malformed UTF-8"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-live/src/activity-panel.ts",
+              "start": 54,
+              "end": 59,
+              "quote": "@Url({ key: 'q', history: 'push', except: '' })"
+            }
+          ]
+        },
+        {
+          "clause": "@Url({ history? })",
+          "why": "The default is replace, and push is optional. The server sends the mode and the client calls pushState or replaceState. Tests check both calls, no entry when nothing changes, and Back after a push in a browser. Any other mode is refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/state-context.ts",
+              "start": 105,
+              "end": 110,
+              "quote": "throw new Error('URL history must be push or replace');"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 1934,
+              "end": 1939,
+              "quote": "if (result.url?.length) { applyUrlEffects(window, result.url);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/url-state.ts",
+              "start": 66,
+              "end": 68,
+              "quote": "if (push) view.history.pushState(view.history.state, '', next.href); else view.history.replaceState(view.history.state, '', next.href);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context-integration.test.ts",
+              "start": 275,
+              "end": 283,
+              "quote": "expect(reply.url).toEqual([ { key: 'q', value: '<script>', history: 'replace' }, { key: 'page', value: '2', history: 'push' }, ]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-pure-source.test.ts",
+              "start": 355,
+              "end": 367,
+              "quote": "expect(calls).toEqual([ ['replace', state, 'https://app.test/list?page=3&keep=1'], ]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-pure-source.test.ts",
+              "start": 369,
+              "end": 380,
+              "quote": "expect(calls).toEqual([ ['push', { host: true }, 'https://app.test/list?sort=name'], ]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-pure-source.test.ts",
+              "start": 382,
+              "end": 391,
+              "quote": "{ key: 'missing', value: null, history: 'push' }, ]), ).toBe(false); expect(calls).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/activity.spec.ts",
+              "start": 48,
+              "end": 52,
+              "quote": "await page.goBack(); await expect(page).toHaveURL(base + '/activity?q=first');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 92,
+              "end": 100,
+              "quote": "{ history: 'back' }, { except: null }, { except: {} }, { except: NaN }, { except: Infinity }, ])('rejects invalid URL options %j', (value) => expect(() => Reflect.apply(Url, undefined, [value])).toThrow(), );"
+            }
+          ]
+        },
+        {
+          "clause": "@Url({ except? })",
+          "why": "When a value equals except, the server sends null and the client removes the key. Tests check both, and an except value of the wrong type is refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/state-context.ts",
+              "start": 391,
+              "end": 397,
+              "quote": "value: value === entry.except ? null : String(value),"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/url-state.ts",
+              "start": 55,
+              "end": 56,
+              "quote": "if (effect.value === null) next.searchParams.delete(effect.key);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context-integration.test.ts",
+              "start": 304,
+              "end": 310,
+              "quote": "expect(((await reset.json()) as Reply).url).toEqual([ { key: 'q', value: null, history: 'replace' }, { key: 'page', value: null, history: 'push' }, ]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-pure-source.test.ts",
+              "start": 369,
+              "end": 380,
+              "quote": "expect(calls).toEqual([ ['push', { host: true }, 'https://app.test/list?sort=name'], ]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 259,
+              "end": 266,
+              "quote": "await expect(setup(BadExcept).hydrate({ url: '/' })).rejects.toThrow( 'except must match', );"
+            }
+          ]
+        }
+      ]
+    },
+    "LIVE-009": {
+      "checked": "Read in full: state-context.ts, live-state-context.test.ts, live-state-context-integration.test.ts, browser/activity.spec.ts, url-session-state.md and activity-panel.ts. Read in part: runtime.ts (1558-1867, saving after mount and after an action). The default TTL of 30 minutes is in the code and guide, but I found no test of that default in these files; the row asks only for a ttl option. The HTTP test session is a plain object, as the guide says; activity.spec.ts uses the example app's session, whose setup was not read. The quoted tests run in CI through Vitest and Playwright.",
+      "clauses": [
+        {
+          "clause": "@Session({ key? })",
+          "why": "The key becomes the last part of the stored name and defaults to the field name. One test finds the query field saved under \"search\". Replacing that entry with a bad record makes restoring fail, so that entry is the one read. Another test uses a different component name and gets no saved value. The metadata test checks the exact key.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/state-context.ts",
+              "start": 136,
+              "end": 141,
+              "quote": "key: selected.key ?? field, ttl: selected.ttl ?? 1_800_000,"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/state-context.ts",
+              "start": 198,
+              "end": 198,
+              "quote": "return `nestvexa:state:${createHash('sha256').update(binding).digest('hex')}:${component}:${key}`;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 132,
+              "end": 137,
+              "quote": "expect(base.session.get('value')).toEqual({ key: 'original', ttl: 20 });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 376,
+              "end": 387,
+              "quote": "candidate.endsWith(':search'), ); if (!key) throw new Error('Missing session slot'); session[key] = record; await expect( setup(Sample).hydrate({ url: '/', session }), ).rejects.toThrow();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 326,
+              "end": 336,
+              "quote": "binding, 1050, ); expect(instance.query).toBe('');"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/url-session-state.md",
+              "start": 58,
+              "end": 58,
+              "quote": "Storage keys include the component name, the configured field alias, and a SHA-256 digest"
+            }
+          ]
+        },
+        {
+          "clause": "@Session({ ttl? })",
+          "why": "Each record stores when it expires, and expired records are ignored. With ttl 100 saved at 1000, the value is restored at 1050 and gone at 1100. Invalid values are refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/state-context.ts",
+              "start": 361,
+              "end": 364,
+              "quote": "value: cloneState({ value: ownValue(instance, field) })['value'] ?? null, expiresAt: now + entry.ttl,"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/state-context.ts",
+              "start": 274,
+              "end": 275,
+              "quote": "if (record['expiresAt'] <= now) return undefined;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 310,
+              "end": 313,
+              "quote": "await restored.hydrate({ url: '/', session }, binding, 1050); expect(restored.instance.query).toBe('remembered');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 323,
+              "end": 325,
+              "quote": "await expired.hydrate({ url: '/', session }, binding, 1100); expect(expired.instance.query).toBe('');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context.test.ts",
+              "start": 101,
+              "end": 110,
+              "quote": "{ ttl: 0 }, { ttl: -1 }, { ttl: 1.5 }, { ttl: NaN }, { ttl: Infinity }, { ttl: 86_400_001 }, ])('rejects invalid session options %j', (value) => expect(() => Reflect.apply(Session, undefined, [value])).toThrow(), );"
+            }
+          ]
+        },
+        {
+          "clause": "@Session saves state in the host session and restores it for the same user only",
+          "why": "The runtime saves after a mount or successful action and restores on the next mount. Over HTTP, the saved value returns, but another user or tenant sharing the session object does not get it. In a browser, it survives a reload and is absent in a new session.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 1825,
+              "end": 1832,
+              "quote": "persist = () => persistStateContext( captured.state,"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 1587,
+              "end": 1597,
+              "quote": "await this.hook(instance, 'boot'); await hydrateStateContext("
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context-integration.test.ts",
+              "start": 295,
+              "end": 299,
+              "quote": "expect(remounted.html).toContain( '<output>saved</output><b>1</b><span>saved:1</span>', );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/activity.spec.ts",
+              "start": 25,
+              "end": 27,
+              "quote": "await page.reload(); await expect(page.locator('#activity-remembered')).toHaveText('1');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-state-context-integration.test.ts",
+              "start": 312,
+              "end": 318,
+              "quote": "expect(bob.html).toContain('<output></output>'); expect(switched.html).toContain('<output></output>');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/activity.spec.ts",
+              "start": 25,
+              "end": 33,
+              "quote": "await expect(guest.locator('#activity-remembered')).toHaveText('0');"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-live/src/activity-panel.ts",
+              "start": 61,
+              "end": 63,
+              "quote": "@Session({ ttl: 900_000 }) @State() remembered = 0;"
+            }
+          ]
+        }
+      ]
+    },
+    "LIVE-020": {
+      "checked": "Read in full: computed.ts, live-computed.test.ts, live-computed-integration.test.ts, computed-values.md, ADR 0014 and live-counter/src/main.ts. Read in part: runtime.ts (672-841, 890-1039, 1480-1867) and store.ts (125-384, which includes the identity check behind the 410). The test sets no store; the line that makes MemoryLiveStore the default was not read. Mounts and actions each create a new component through this.instance(), which calls moduleRef.create. Refreshes and child components were not read in full. At line 360 of the integration test, the scope check would also pass if nothing had been read, so it is not quoted. The stage list before it shows that the action request recomputed after the mount. Vitest includes the quoted tests.",
+      "clauses": [
+        {
+          "clause": "Computed caching must be component-scoped by default",
+          "why": "Values are kept in a new map for each instance, and the component object is the key in the runtime's WeakMap. With two instances of one class, reading the first several times leaves the second at one computation.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/computed.ts",
+              "start": 45,
+              "end": 52,
+              "quote": "/** Install instance-local readers after DI resolution; no module-level value cache. */"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 931,
+              "end": 933,
+              "quote": "else this.#computed.set(instance, prepareComputed(instance, component));"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 389,
+              "end": 400,
+              "quote": "expect(first.total).toBe(5); expect(second.calls).toBe(1);"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/computed-values.md",
+              "start": 43,
+              "end": 45,
+              "quote": "No module-level result cache, session cache or shared tenant cache is created."
+            },
+            {
+              "kind": "example",
+              "file": "examples/live-counter/src/main.ts",
+              "start": 91,
+              "end": 93,
+              "quote": "@Computed() get doubled(): number { return this.count * 2;"
+            }
+          ]
+        },
+        {
+          "clause": "Computed caching must be request-scoped by default",
+          "why": "Each request creates a new component. The mount has already computed summary with count 1, and the action request then starts with the same count. The boot entry in its stage list shows that it recomputed instead of reusing the mount's value.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 1730,
+              "end": 1736,
+              "quote": "const instance = await this.instance(component, request);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 911,
+              "end": 917,
+              "quote": "const instance = await this.moduleRef.create(component.type, context);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed-integration.test.ts",
+              "start": 333,
+              "end": 351,
+              "quote": "expect(f.reads.map((entry) => entry.stage)).toEqual([ 'boot', 'hydrate', 'beforeAction', 'action', 'action', 'afterAction',"
+            }
+          ]
+        },
+        {
+          "clause": "and invalidated correctly",
+          "why": "The cache key is built from state, so a changed field recomputes the value. Hooks and rendering also clear it. Reading twice before and twice after count changes gives exactly two action reads, for 1 and 2. Changing a nested array recomputes too, and a late result for an old key does not replace the new one.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/computed.ts",
+              "start": 83,
+              "end": 90,
+              "quote": "const key = definition.cache ? keyFor(definition) : '';"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 1508,
+              "end": 1511,
+              "quote": "if (this.closed && !cleanup) fail(503, 'LIVE_SHUTDOWN'); this.#computed.get(instance)?.();"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 1002,
+              "end": 1005,
+              "quote": "this.#computed.get(instance)?.(); for (const [name, entry] of component.computed) {"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed-integration.test.ts",
+              "start": 352,
+              "end": 356,
+              "quote": ".filter((entry) => entry.stage === 'action') .map((entry) => entry.count), ).toEqual([1, 2]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 371,
+              "end": 376,
+              "quote": "expect(instance.total.tags).toEqual(['first', 'second']); expect(instance.calls).toBe(3);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed.test.ts",
+              "start": 590,
+              "end": 596,
+              "quote": "expect(await first).toBe(10); expect(await instance.total()).toBe(20);"
+            }
+          ]
+        },
+        {
+          "clause": "no stale cross-user cache",
+          "why": "Alice and Bob act at the same time with the same count, so a shared cache would show one user's name to the other. Each sees only their own. Bob then sends Alice's snapshot and gets 410, and no computed code runs.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/computed.ts",
+              "start": 51,
+              "end": 52,
+              "quote": "const entries = new Map<string, Entry>(); const active = new Set<string>();"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 776,
+              "end": 781,
+              "quote": "const snapshot = await this.store.peek( payload.snapshot, identity.binding, );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/store.ts",
+              "start": 241,
+              "end": 252,
+              "quote": "if (!timingSafeEqual(hashed, entry.bindingHash)) liveStateUnavailable();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed-integration.test.ts",
+              "start": 396,
+              "end": 398,
+              "quote": "expect(results[0]?.html).toContain('alice:2'); expect(results[1]?.html).toContain('bob:2');"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-computed-integration.test.ts",
+              "start": 399,
+              "end": 403,
+              "quote": "(await f.post(results[0]?.snapshot ?? '', 1, { user: 'bob' })).status, ).toBe(410); expect(f.reads).toEqual([]);"
+            }
+          ]
+        }
+      ]
+    },
+    "DIR-009": {
+      "checked": "Read in full: observers.ts, transport.ts, client-observers.test.ts, client-lifecycle.test.ts, live-request-boundary.test.ts, live-admission.test.ts, browser/activity.spec.ts, browser/runtime-resilience.spec.ts, live.module.ts, lab-ticker.hbs and nv-poll.md. Read in part: client/src/index.ts (895-1021, 1335-1503, 1540-2169, 2865-3014), runtime.ts (672-841, 1558-1867, 2070-2143) and activity-panel.hbs (1-30). SERVER QUOTA: every link is quoted from code I read, including componentFor (index.ts 2312-2327), where transport is set (596-613) and the start of invoke (1495-1544). The client does not read Retry-After (a search of packages/client/src found no use). It uses its own failure count. Tests cover the poll's HTTP request, the server's 429, and backoff after a failed call. NOT TESTED: a search found no test that sends the Live client a 429, so treating it as a failed poll without suspending the component is proven only by the quoted code. The backoff test uses a made-up failure. Best next test: set a low limit, poll until the real server returns 429, then check that the component is not suspended, the wait grows, and polling resumes after the limit resets. If a polled action is idempotent, the client resends it up to twice after a 429 before backing off, using more of the quota. The abort test starts its request with client.call(), not a poll. client-observers.test.ts uses a stand-in for the server call, and its hidden-page test overrides visibilityState. The quoted Vitest files run in CI.",
+      "clauses": [
+        {
+          "clause": "configurable interval",
+          "why": "The interval can be set from 1 second to 1 hour and defaults to 2.5 seconds. The tests check the default and both limits, refuse values outside them, and check that the first call happens after exactly 1 second.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 24,
+              "end": 38,
+              "quote": "'Polling interval must be from 1000 through 3600000 milliseconds',"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 32,
+              "end": 47,
+              "quote": "expect(parseObserverDirective('nv:poll.3600000ms', 'refresh')).toEqual({ kind: 'poll', value: 'refresh', intervalMs: 3600000, });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 59,
+              "end": 75,
+              "quote": "])('rejects unsupported configuration %s', (name) => expect(() => parseObserverDirective(name, 'refresh')).toThrow(), );"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 222,
+              "end": 229,
+              "quote": "await tick(499); expect(await calls()).toEqual([]); await tick(1); expect(await calls()).toEqual(['target:refresh']);"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/reference/nv-poll.md",
+              "start": 13,
+              "end": 18,
+              "quote": "defaults to **2,500 milliseconds**. The only interval modifiers are an integer number of milliseconds"
+            },
+            {
+              "kind": "example",
+              "file": "examples/starter-live/views/activity-panel.hbs",
+              "start": 11,
+              "end": 13,
+              "quote": "<p nv:poll.30s=\"refresh\"> Refreshes: <output id=\"activity-refreshes\">"
+            }
+          ]
+        },
+        {
+          "clause": "visibility throttling",
+          "why": "No poll is scheduled while the page is hidden. After 20 hidden seconds there are no calls. When the page is visible again, the first call comes after a full interval, with no burst of missed calls.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 177,
+              "end": 179,
+              "quote": "return document.visibilityState !== 'hidden' && view.navigator.onLine;"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 183,
+              "end": 192,
+              "quote": "record.plan.directive.kind !== 'poll' || !available() ) return;"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 284,
+              "end": 296,
+              "quote": "await tick(20000); expect(await calls()).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 293,
+              "end": 296,
+              "quote": "await tick(999); expect(await calls()).toEqual([]); await tick(1); expect(await calls()).toHaveLength(1);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/runtime-resilience.spec.ts",
+              "start": 217,
+              "end": 225,
+              "quote": "const paused = ticks.length; await page.waitForTimeout(2500); expect(ticks.length).toBe(paused);"
+            }
+          ]
+        },
+        {
+          "clause": "backoff",
+          "why": "Each failure in a row doubles the wait, up to 64 times the interval and at most an hour. Failures make the waits 2 and then 4 seconds. After a success, the wait returns to 1 second.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 193,
+              "end": 196,
+              "quote": "record.plan.directive.intervalMs * 2 ** Math.min(record.failures, 6), 3_600_000,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 258,
+              "end": 261,
+              "quote": "await tick(1999); expect(await calls()).toHaveLength(1); await tick(1); expect(await calls()).toHaveLength(2);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 265,
+              "end": 270,
+              "quote": "await tick(3999); expect(await calls()).toHaveLength(2); await tick(1); expect(await calls()).toHaveLength(3); await tick(1000); expect(await calls()).toHaveLength(4);"
+            }
+          ]
+        },
+        {
+          "clause": "cancellation",
+          "why": "Removing the element or client clears the timer, and nothing more is called. Polls use the normal action queue, and removing or disposing a component aborts its current request. Tests check the cancelled timers. With a normal call, they also check the abort and that the queued call is never sent.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 346,
+              "end": 350,
+              "quote": "if (record.plan.element === node || node.contains(record.plan.element)) release(record);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 979,
+              "end": 984,
+              "quote": "if (!contains(state.root)) { releaseSubtree(state.root, false); return false;"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 953,
+              "end": 960,
+              "quote": "if (reject) rejected.add(state.root); releaseComponent(state);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 920,
+              "end": 924,
+              "quote": "state.request?.abort(); loading.restore(state.root); background?.remove(state.root);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 2891,
+              "end": 2900,
+              "quote": "const task = schedule(componentFor(element), action, false);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/transport.ts",
+              "start": 167,
+              "end": 169,
+              "quote": "response = await transport(url, { ...init, signal: controller.signal });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 355,
+              "end": 363,
+              "quote": "if (root) window.nvObserversSession.controller.remove(root); }); await tick(1000); expect(await calls()).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 232,
+              "end": 239,
+              "quote": "await tick(10000); expect(await calls()).toHaveLength(2);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-lifecycle.test.ts",
+              "start": 776,
+              "end": 784,
+              "quote": "expect(result).toEqual({ calls: 1, aborted: 1, errors: 0 });"
+            }
+          ]
+        },
+        {
+          "clause": "server quotas",
+          "why": "(1) A poll uses the normal action queue, which sends a POST to the action route. A real browser test sees those requests (its liveRequests helper counts only POSTs to /tick) and then sees the count go up. (2) The admission guard comes first on each action route. It calls admit(), which checks the limit, and execute() refuses any request that was not admitted. (3) On Express and Fastify, a request over the limit gets 429 with Retry-After and the action does not run. Another user still has their own limit. (4) The client turns a 429 into an error without suspending the component. The queue and poller pass it on, so it counts as a failure and the next wait doubles. The backoff test checks that wait after a failed call. See NOT TESTED in checked for the 429 step.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 2891,
+              "end": 2900,
+              "quote": "const task = schedule(componentFor(element), action, false);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 224,
+              "end": 232,
+              "quote": "return options.invoke( record.plan.element, record.plan.directive.value, );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 2317,
+              "end": 2325,
+              "quote": "function componentFor(element: Element): Component { const state = registeredScope(element);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 2127,
+              "end": 2139,
+              "quote": "return invoke( state, action, queuedAt, input,"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 1528,
+              "end": 1531,
+              "quote": "async function invoke( state: Component, action: string, queuedAt?: number,"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 1634,
+              "end": 1639,
+              "quote": "payload = await requestLive( transport, `${state.endpoint}/${action}`, { method: 'POST',"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 608,
+              "end": 608,
+              "quote": "const transport = options.fetch ?? window.fetch.bind(window);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/transport.ts",
+              "start": 167,
+              "end": 169,
+              "quote": "response = await transport(url, { ...init, signal: controller.signal });"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/live.module.ts",
+              "start": 456,
+              "end": 462,
+              "quote": "Reflect.defineMetadata( GUARDS_METADATA, [LiveAdmissionGuard, ...existingGuards], LiveController, );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/live.module.ts",
+              "start": 520,
+              "end": 524,
+              "quote": "Post(action)(LiveController.prototype, entry.method, descriptor);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/live.module.ts",
+              "start": 81,
+              "end": 86,
+              "quote": "await this.runtime.admit( context.switchToHttp().getRequest<object>(), route.component, route.action, );"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/live.module.ts",
+              "start": 477,
+              "end": 482,
+              "quote": "return this.runtime.execute(request, entry.input ? args[0] : undefined);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 736,
+              "end": 744,
+              "quote": "() => this.admitUntraced(request, component, action),"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 763,
+              "end": 768,
+              "quote": "fail(409, 'ASSET_VERSION_MISMATCH'); this.limit(identity, request);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 701,
+              "end": 707,
+              "quote": "if (++bucket.count > (this.options.maxRequestsPerMinute ?? 60)) {"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/live/src/runtime.ts",
+              "start": 1666,
+              "end": 1668,
+              "quote": "const admitted = this.#admissions.get(request); if (!admitted) fail(403, 'ADMISSION_REQUIRED');"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/transport.ts",
+              "start": 65,
+              "end": 72,
+              "quote": "if (!response.ok) throw new LiveHttpError( response.status,"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 2034,
+              "end": 2040,
+              "quote": "[400, 401, 403, 404, 405, 413, 415, 422, 429].includes(error.status)); if (!recoverable) suspend("
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 2053,
+              "end": 2055,
+              "quote": "throw error; } finally { state.request = null;"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 2149,
+              "end": 2158,
+              "quote": "report(error, state.root); }); return task;"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/index.ts",
+              "start": 2893,
+              "end": 2899,
+              "quote": "reportedBackground.add(error); throw error;"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 237,
+              "end": 241,
+              "quote": "record.failures = Math.min(record.failures + 1, 6);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 243,
+              "end": 249,
+              "quote": "if (valid(record)) arm(record); else release(record);"
+            },
+            {
+              "kind": "implementation",
+              "file": "packages/client/src/observers.ts",
+              "start": 193,
+              "end": 196,
+              "quote": "record.plan.directive.intervalMs * 2 ** Math.min(record.failures, 6), 3_600_000,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/runtime-resilience.spec.ts",
+              "start": 214,
+              "end": 216,
+              "quote": "const ticks = liveRequests(page, 'tick'); await expect.poll(() => ticks.length, { timeout: 10_000 }).toBeGreaterThan(0);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/browser/runtime-resilience.spec.ts",
+              "start": 226,
+              "end": 229,
+              "quote": ".poll(async () => Number(await page.locator('#ticks').textContent())) .toBeGreaterThan(shown);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 255,
+              "end": 261,
+              "quote": "await tick(1999); expect(await calls()).toHaveLength(1); await tick(1); expect(await calls()).toHaveLength(2);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/client-observers.test.ts",
+              "start": 265,
+              "end": 270,
+              "quote": "await tick(3999); expect(await calls()).toHaveLength(2); await tick(1); expect(await calls()).toHaveLength(3);"
+            },
+            {
+              "kind": "example",
+              "file": "examples/browser-lab/views/lab-ticker.hbs",
+              "start": 1,
+              "end": 2,
+              "quote": "<section aria-label=\"Ticker\" nv:poll.1s=\"tick\">"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-request-boundary.test.ts",
+              "start": 164,
+              "end": 179,
+              "quote": "expect(limited.status).toBe(429); expect(JSON.parse(limited.text)).toEqual({ statusCode: 429, code: 'RATE_LIMIT', });"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-request-boundary.test.ts",
+              "start": 173,
+              "end": 176,
+              "quote": "expect(retryAfter).toBeGreaterThanOrEqual(1); expect(retryAfter).toBeLessThanOrEqual(60);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-request-boundary.test.ts",
+              "start": 178,
+              "end": 179,
+              "quote": "expect(limited.text).not.toContain('boundary-session'); expect(executions).toEqual(['increment']);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-request-boundary.test.ts",
+              "start": 183,
+              "end": 186,
+              "quote": "const other = await post('bob', await mount('bob')); expect(other.status).toBe(201);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/live-admission.test.ts",
+              "start": 318,
+              "end": 326,
+              "quote": "for (let index = 0; index < 60; index++) await runtime.admit(request(snapshot), counter, 'increment'); expect( await rejection(runtime.admit(request(snapshot), counter, 'increment')), ).toEqual({ status: 429, code: 'RATE_LIMIT' });"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/reference/nv-poll.md",
+              "start": 29,
+              "end": 33,
+              "quote": "Server rate limits and authorization apply independently of this client scheduling policy."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

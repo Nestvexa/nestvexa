@@ -5547,32 +5547,45 @@
       "implementationFiles": [
         "packages/live/src/computed.ts",
         "packages/live/src/metadata.ts",
-        "packages/live/src/runtime.ts",
-        "packages/live/src/index.ts"
+        "packages/live/src/runtime.ts"
       ],
       "testFiles": [
         "tests/live-computed.test.ts",
-        "tests/live-computed-integration.test.ts",
-        "tests/browser/computed.spec.ts",
-        "tests/pack-consumers/consumer.ts"
+        "tests/live-computed-integration.test.ts"
       ],
       "docs": [
-        "docs/guides/computed-values.md",
-        "docs/adr/0014-computed-evaluation.md",
-        "packages/live/README.md"
+        "docs/guides/computed-values.md"
       ],
       "examples": [
-        "examples/starter-live/src/startup-panel.ts",
-        "examples/starter-live/views/startup-panel.hbs"
+        "examples/live-counter/src/main.ts",
+        "examples/starter-live/src/startup-panel.ts"
       ],
-      "securityNotes": "Instance/stage-only bounded caches, detached JSON, explicit state dependency keys, deadline/late-result isolation and failure eviction. Computed members are neither state nor action routes. Host policy/guards/CSRF/ownership remain authoritative; trusted read failures revoke consumed tokens and do not roll back external effects.",
+      "securityNotes": "Computed values are derived on the server. They cannot be called as actions or written by the client (404 and 422 in the integration test). Option getters are never run, and Nest guards on a computed method are refused at registration instead of being silently ignored.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-10-30T19:54:55.677Z",
-          "report": "docs/implementation/computed-checkpoint-evidence-2026-10-30.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []
@@ -5629,31 +5642,47 @@
       "package": "@nestvexa/live",
       "implementationFiles": [
         "packages/live/src/state-context.ts",
-        "packages/live/src/runtime.ts",
+        "packages/client/src/index.ts",
         "packages/client/src/url-state.ts"
       ],
       "testFiles": [
         "tests/live-state-context.test.ts",
         "tests/live-state-context-integration.test.ts",
-        "tests/client-url-state.test.ts",
-        "tests/browser/activity.spec.ts",
-        "tests/pack-consumers/consumer.ts"
+        "tests/client-pure-source.test.ts",
+        "tests/browser/activity.spec.ts"
       ],
       "docs": [
         "docs/guides/url-session-state.md"
       ],
       "examples": [
-        "examples/starter-live/src/activity-panel.ts",
-        "examples/starter-live/views/activity-panel.hbs"
+        "examples/starter-live/src/activity-panel.ts"
       ],
-      "securityNotes": "Explicit public state only; validated query primitives; host session capability and authoritative binding namespace/TTL; no authentication supplied; session persistence failure revokes uncertain token. URL aliases are document-wide; use distinct aliases for independent roots.",
+      "securityNotes": "Query values are public input, never identity or authorization. Only registered keys on writable fields are read, with strict types and validators before anything is assigned. The browser accepts only a key, a value and a history mode, never a URL.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-10-31T06:58:56.404Z",
-          "report": "docs/implementation/context-and-observers-hardened-checkpoint-evidence-2026-10-31.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []
@@ -5671,31 +5700,45 @@
       "package": "@nestvexa/live",
       "implementationFiles": [
         "packages/live/src/state-context.ts",
-        "packages/live/src/runtime.ts",
-        "packages/client/src/url-state.ts"
+        "packages/live/src/runtime.ts"
       ],
       "testFiles": [
         "tests/live-state-context.test.ts",
         "tests/live-state-context-integration.test.ts",
-        "tests/client-url-state.test.ts",
-        "tests/browser/activity.spec.ts",
-        "tests/pack-consumers/consumer.ts"
+        "tests/browser/activity.spec.ts"
       ],
       "docs": [
         "docs/guides/url-session-state.md"
       ],
       "examples": [
-        "examples/starter-live/src/activity-panel.ts",
-        "examples/starter-live/views/activity-panel.hbs"
+        "examples/starter-live/src/activity-panel.ts"
       ],
-      "securityNotes": "Explicit public state only; validated query primitives; host session capability and authoritative binding namespace/TTL; no authentication supplied; session persistence failure revokes uncertain token. URL aliases are document-wide; use distinct aliases for independent roots.",
+      "securityNotes": "Values are kept in the host session under a hash of the identity, plus the component and key. Another user or tenant cannot read them, even in a shared session object. A missing session gives 503, bad records are refused, and failed actions save nothing.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-10-31T06:58:56.404Z",
-          "report": "docs/implementation/context-and-observers-hardened-checkpoint-evidence-2026-10-31.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []
@@ -6041,33 +6084,45 @@
       "package": "@nestvexa/live",
       "implementationFiles": [
         "packages/live/src/computed.ts",
-        "packages/live/src/metadata.ts",
         "packages/live/src/runtime.ts",
-        "packages/live/src/index.ts"
+        "packages/live/src/store.ts"
       ],
       "testFiles": [
         "tests/live-computed.test.ts",
-        "tests/live-computed-integration.test.ts",
-        "tests/browser/computed.spec.ts",
-        "tests/pack-consumers/consumer.ts"
+        "tests/live-computed-integration.test.ts"
       ],
       "docs": [
-        "docs/guides/computed-values.md",
-        "docs/adr/0014-computed-evaluation.md",
-        "packages/live/README.md"
+        "docs/guides/computed-values.md"
       ],
       "examples": [
-        "examples/starter-live/src/startup-panel.ts",
-        "examples/starter-live/views/startup-panel.hbs"
+        "examples/live-counter/src/main.ts"
       ],
-      "securityNotes": "Instance/stage-only bounded caches, detached JSON, explicit state dependency keys, deadline/late-result isolation and failure eviction. Computed members are neither state nor action routes. Host policy/guards/CSRF/ownership remain authoritative; trusted read failures revoke consumed tokens and do not roll back external effects.",
+      "securityNotes": "Each component instance has its own cached values; no cache is shared between instances, requests, users or tenants. A copied snapshot from another user gives 410 before any computed code runs.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-10-30T19:54:55.677Z",
-          "report": "docs/implementation/computed-checkpoint-evidence-2026-10-30.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []
@@ -6951,27 +7006,50 @@
       "implementationFiles": [
         "packages/client/src/observers.ts",
         "packages/client/src/index.ts",
-        "packages/client/src/protocol.ts"
+        "packages/client/src/transport.ts",
+        "packages/live/src/live.module.ts",
+        "packages/live/src/runtime.ts"
       ],
       "testFiles": [
         "tests/client-observers.test.ts",
-        "tests/browser/activity.spec.ts"
+        "tests/browser/runtime-resilience.spec.ts",
+        "tests/client-lifecycle.test.ts",
+        "tests/live-request-boundary.test.ts",
+        "tests/live-admission.test.ts"
       ],
       "docs": [
         "docs/reference/nv-poll.md"
       ],
       "examples": [
-        "examples/starter-live/src/activity-panel.ts",
-        "examples/starter-live/views/activity-panel.hbs"
+        "examples/starter-live/views/activity-panel.hbs",
+        "examples/browser-lab/views/lab-ticker.hbs"
       ],
-      "securityNotes": "Closed data-only grammar; ownership boundaries, bounded lifecycle/scheduling and cleanup; host authorization/CSRF/revision checks remain authoritative. No automatic retry of uncertain mutations.",
+      "securityNotes": "A poll can call only a named action, through the normal Live route, with its CSRF, origin, rate-limit and authorization checks. The value is an action name, never code. It cannot share an element with nv:confirm. The server limits each user separately.",
       "state": "Done",
       "validationEvidence": [
         {
-          "command": "pnpm checkpoint:check",
+          "command": "pnpm test",
           "exitCode": 0,
-          "executedAt": "2026-10-31T06:58:56.404Z",
-          "report": "docs/implementation/context-and-observers-hardened-checkpoint-evidence-2026-10-31.json"
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
         }
       ],
       "outstandingIssues": []
@@ -8010,22 +8088,13 @@
         "examples/starter-live/views/project-row.hbs"
       ],
       "securityNotes": "Data-literal projections only (no evaluation); display bindings only, never sent as updates; rollback on failure; server revision checks reject replayed/stale mutations.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check (install, format, lint, typecheck, test, coverage, size, test:e2e; pack step failed only on Git Bash tar)",
-          "exitCode": 0,
-          "executedAt": "2026-11-01T18:17:43.593Z",
-          "report": "docs/implementation/phase4-checkpoint-verification-2026-11-01.json"
-        },
-        {
-          "command": "pnpm test:pack (PowerShell)",
-          "exitCode": 0,
-          "executedAt": "2026-11-01T20:41:52.309Z",
-          "report": "docs/implementation/pack-consumers-2026-11-01.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No Live test that I found checks an optimistic update against a conflict reply. Add tests for (a) a STALE_REVISION reply: the value rolls back, nestvexa:rollback fires, the resync shows the server value and the refused action is not sent again; and (b) another 409 for an action that is not idempotent: the value rolls back, nestvexa:rollback fires, the error is reported and the component is suspended. Use a real server for (a), or extend tests/support/live-matrix.ts: its error replies have an empty JSON body, and only the protocol header can be set. The search limits are in checked.",
+        "The row \"transient 503 and 409 replies are retried for idempotent actions\" (directive-combinations 1324) sends only 503. Add a 409 case that also checks the requestId stays the same.",
+        "docs/reference/nv-optimistic.md mentions 409 but does not say that a stale-revision reply triggers a resync and other 409 replies that are not retried suspend the component. Document both, because the row asks for predictable conflict errors."
+      ]
     },
     {
       "sourceKey": "8dbea971bf294f147e01c085b82c16c59cbb34b305f979770daa9128690f34c1",
@@ -11413,16 +11482,12 @@
         "examples/actions-basic/README.md"
       ],
       "securityNotes": "Actions require explicit registration, POST, exact origin, CSRF, JSON limits and host authorization, and run through Nest guards and pipes.",
-      "state": "Done",
-      "validationEvidence": [
-        {
-          "command": "pnpm checkpoint:check",
-          "exitCode": 0,
-          "executedAt": "2026-11-02T09:37:01.685Z",
-          "report": "docs/implementation/release-checkpoint-2026-11-02.json"
-        }
-      ],
-      "outstandingIssues": []
+      "state": "InProgress",
+      "validationEvidence": [],
+      "outstandingIssues": [
+        "No server test that I read shows parallel actions overlapping. The cited tests check only serial calls, the lock on its own, and the configured parallel value. Add an Express and Fastify test that starts two parallel calls with one identity and group, holds both, and checks that both handlers have started before either is released. Other test files were only searched (see checked).",
+        "Rollback behaviour is documented but not tested in the files I read. Add a test where a handler makes a change and then throws, and one where it makes a change and then times out: the change must stay in place. Also check that a timed-out serial or idempotent call keeps its lock or claim until the handler finishes (README 424-425)."
+      ]
     },
     {
       "sourceKey": "409a77d84f7748b6a3e01063c443bcceeb52b1d3a3da1642c5dbba760288c3dc",
@@ -12491,24 +12556,50 @@
       "priority": "P1",
       "package": "stores/cache/jobs",
       "implementationFiles": [
-        "packages/realtime/src/broker.ts",
-        "packages/realtime/src/jobs.ts"
+        "packages/nestvexa/package.json",
+        "packages/realtime-redis/package.json",
+        "packages/realtime-redis/src/job-queue.ts"
       ],
       "testFiles": [
-        "tests/realtime.test.ts"
+        "tests/umbrella-dependencies.test.ts",
+        "tests/realtime-job-queue.test.ts",
+        "scripts/services-check.mjs"
       ],
       "docs": [
-        "docs/guides/realtime.md",
-        "packages/realtime/README.md",
-        "docs/adr/0009-realtime-backpressure.md"
+        "packages/realtime-redis/README.md"
       ],
-      "examples": [],
-      "securityNotes": "",
-      "state": "InProgress",
-      "validationEvidence": [],
-      "outstandingIssues": [
-        "Redis is not bundled by default (RespRealtimeBroker is opt-in), but no optional BullMQ adapter exists or is tested"
-      ]
+      "examples": [
+        "examples/distributed-live/src/main.ts"
+      ],
+      "securityNotes": "The default install has no Redis client or Redis adapter. The adapter checks every job record it reads, so it never shows, runs or authorizes a corrupted one. Only the worker that holds a job's lease can update it.",
+      "state": "Done",
+      "validationEvidence": [
+        {
+          "command": "pnpm test",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        }
+      ],
+      "outstandingIssues": []
     },
     {
       "sourceKey": "d6b24ece48397f7cfe1336429f53e450f492f48aaaeee782c74a7d5afc1c5e85",
@@ -12549,16 +12640,49 @@
       "id": "DATA-014",
       "priority": "P1",
       "package": "stores/cache/jobs",
-      "implementationFiles": [],
-      "testFiles": [],
-      "docs": [],
-      "examples": [],
-      "securityNotes": "",
-      "state": "Pending",
-      "validationEvidence": [],
-      "outstandingIssues": [
-        "No Prisma, TypeORM or Drizzle examples exist"
-      ]
+      "implementationFiles": [
+        "examples/orm-prisma/src/database.ts",
+        "examples/orm-typeorm/src/database.ts",
+        "examples/orm-drizzle/src/database.ts"
+      ],
+      "testFiles": [
+        "tests/orm-examples.test.ts"
+      ],
+      "docs": [
+        "docs/guides/auth-and-data.md"
+      ],
+      "examples": [
+        "examples/orm-drizzle/src/notes.ts"
+      ],
+      "securityNotes": "The note author comes from the server session, so an author sent by the client is ignored. The tests also refuse a wrong CSRF token, a missing Origin and another session's Live snapshot.",
+      "state": "Done",
+      "validationEvidence": [
+        {
+          "command": "pnpm test",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:coverage",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T09:47:06Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:e2e",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T10:23:16Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        },
+        {
+          "command": "pnpm test:services",
+          "exitCode": 0,
+          "executedAt": "2026-11-30T08:56:27Z",
+          "report": "docs/implementation/ci-evidence-5287fc3.json"
+        }
+      ],
+      "outstandingIssues": []
     },
     {
       "sourceKey": "6bd1370d2ff69d25904ff23cfce3f772b086f92dafa7e5a1b3226dfb4cce0568",

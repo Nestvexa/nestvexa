@@ -1,0 +1,270 @@
+{
+  "reviewedCommit": "1bf56b7bc249e76f842ae926360425d7a258a929",
+  "evidence": "docs/implementation/ci-evidence-5287fc3.json",
+  "note": "Internal review, not an independent one. A script checked that each quote is in the code at the reviewed commit and at the commit with green CI. The script cannot judge whether a quote proves its clause; a second reviewer and the coordinator judged that.",
+  "rows": {
+    "DATA-012": {
+      "checked": "All four clauses are quoted. Read in full: umbrella-dependencies.test.ts, realtime-job-queue.test.ts, realtime-redis src/realtime.ts, services.yml, the realtime guide (including its BullMQ section) and the package.json files for nestvexa, core, views, engine-hbs, live, client, alpine, realtime and realtime-redis. The first seven make up the default install, and none lists BullMQ or a Redis client. Read in part: job-queue.ts 1-420 of 472 (the end of prune(), size() and close() were not read); sbom.mjs 1-330 of 402; services-check.mjs 598-905; realtime-redis README 1-130 and 190-372; distributed-live main.ts 36-165. Not quoted: the dependency graph doc, because my output cut off its long table rows; the RESP test double and resp.ts, which were not read here. TEST GAP (the clause still holds at this commit): buildSbom visits only \"dependencies\", plus the peers of nestvexa itself (sbom.mjs 214-218). It does not visit optionalDependencies in these package.json files, or peers of nested workspace packages, so the test would miss Redis or BullMQ added there. The denied-package pattern also leaves out bullmq; the exact allowlist catches it if it is added to dependencies. The contract tests use the RESP double. services.yml runs the job queue check on real Redis 7 (NESTVEXA_REDIS_PORT is set). That check covers claiming by another process, idempotency, ownership and recovery after SIGKILL, but not tampering, lease-conditional writes or pruning. No BullMQ adapter ships, and the README explains why; I read \"optional adapter\" as RedisJobQueue.",
+      "clauses": [
+        {
+          "clause": "Avoid bundling BullMQ … into default distribution",
+          "why": "nestvexa's dependencies do not include BullMQ. The test builds the runtime dependency tree from the committed lockfile and requires its third-party packages to match an exact allowlist, so BullMQ in \"dependencies\" fails. The test does not check optionalDependencies, so I read the seven package.json files and found none. The README says no BullMQ adapter ships, and why.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/nestvexa/package.json",
+              "start": 55,
+              "end": 63,
+              "quote": "\"@nestvexa/live\": \"workspace:*\",\n    \"@nestvexa/client\": \"workspace:*\",\n    \"@nestvexa/alpine\": \"workspace:*\",\n    \"@alpinejs/csp\": \"3.17.5\""
+            },
+            {
+              "kind": "test",
+              "file": "tests/umbrella-dependencies.test.ts",
+              "start": 120,
+              "end": 128,
+              "quote": ".sort(([a = ''], [b = '']) => a.localeCompare(b)),\n      ),\n    ).toEqual(allowedThirdParty);"
+            },
+            {
+              "kind": "doc",
+              "file": "packages/realtime-redis/README.md",
+              "start": 301,
+              "end": 308,
+              "quote": "It would also pull `bullmq` and `ioredis` into the install."
+            }
+          ]
+        },
+        {
+          "clause": "Avoid bundling … Redis into default distribution",
+          "why": "The allowlist above also excludes Redis clients, and a second test rejects redis, ioredis and @redis/*. It also checks that the pattern really catches redis and ioredis. The default install's Nestvexa packages must match an exact list that leaves out @nestvexa/realtime-redis.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/nestvexa/package.json",
+              "start": 55,
+              "end": 63,
+              "quote": "\"@nestvexa/live\": \"workspace:*\",\n    \"@nestvexa/client\": \"workspace:*\",\n    \"@nestvexa/alpine\": \"workspace:*\",\n    \"@alpinejs/csp\": \"3.17.5\""
+            },
+            {
+              "kind": "test",
+              "file": "tests/umbrella-dependencies.test.ts",
+              "start": 145,
+              "end": 161,
+              "quote": "expect(names.filter((name) => denied.test(name))).toEqual([]);"
+            },
+            {
+              "kind": "test",
+              "file": "tests/umbrella-dependencies.test.ts",
+              "start": 130,
+              "end": 136,
+              "quote": ".map(fullName)\n        .sort(),\n    ).toEqual(allowedWorkspace);"
+            }
+          ]
+        },
+        {
+          "clause": "optional adapter",
+          "why": "The Redis adapters are in a separate package with optional peers and no runtime dependencies. The exact-list test shows the default install does not include that package. The README says so too. The example uses Redis only when REDIS_PORT is set, and otherwise uses the memory broker.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/realtime-redis/package.json",
+              "start": 70,
+              "end": 83,
+              "quote": "\"@nestvexa/realtime\": {\n      \"optional\": true\n    },"
+            },
+            {
+              "kind": "test",
+              "file": "tests/umbrella-dependencies.test.ts",
+              "start": 130,
+              "end": 136,
+              "quote": ".map(fullName)\n        .sort(),\n    ).toEqual(allowedWorkspace);"
+            },
+            {
+              "kind": "doc",
+              "file": "packages/realtime-redis/README.md",
+              "start": 3,
+              "end": 8,
+              "quote": "client library dependency. Not part of the default `nestvexa` install."
+            },
+            {
+              "kind": "example",
+              "file": "examples/distributed-live/src/main.ts",
+              "start": 105,
+              "end": 116,
+              "quote": "const broker = realtimeRedis?.broker ?? new MemoryRealtimeBroker();"
+            }
+          ]
+        },
+        {
+          "clause": "with tests",
+          "why": "RedisJobQueue runs the same contract tests as the memory queue. A worker without the lease cannot update a job, another worker can take over once the lease expires, and the crashed worker's late update is refused. Other tests make six workers race for three jobs and check that corrupted records never run. The real Redis check kills a worker process and requires another to finish its job on attempt 2.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "packages/realtime-redis/src/job-queue.ts",
+              "start": 385,
+              "end": 394,
+              "quote": "if (!record || record.leaseOwner !== worker)\n        return { value: undefined, commands: null };"
+            },
+            {
+              "kind": "test",
+              "file": "tests/realtime-job-queue.test.ts",
+              "start": 143,
+              "end": 146,
+              "quote": "await workerA.update(job.id, 'worker-a', { status: 'succeeded' }),\n    ).toBeUndefined();"
+            },
+            {
+              "kind": "test",
+              "file": "tests/realtime-job-queue.test.ts",
+              "start": 236,
+              "end": 248,
+              "quote": "expect(new Set(ids).size).toBe(ids.length);\n    expect(ids.sort()).toEqual(jobs.map((job) => job.id).sort());"
+            },
+            {
+              "kind": "test",
+              "file": "scripts/services-check.mjs",
+              "start": 739,
+              "end": 745,
+              "quote": "if (finished.attempts !== 2 || finished.result?.rescuedOnAttempt !== 2)\n        throw new Error('unexpected recovery: ' + JSON.stringify(finished));"
+            }
+          ]
+        }
+      ]
+    },
+    "DATA-014": {
+      "checked": "All four clauses are quoted. Read in full: orm-examples.test.ts, all three database.ts files, orm-drizzle notes.ts (diff showed all three copies are identical), the orm-prisma package.json and the auth-and-data guide. Read in part: ci.yml, vitest.config.ts. Not reread or quoted: each example's app.ts, main.ts, views, schema or entity and migrations, the generated Prisma client, and tests/support/example-client.ts. The Prisma and TypeORM notes.ts files were only compared with diff. \"Core\" is read as every package in packages/. The manifest test checks four dependency fields against a fixed list of ORMs and drivers, so it would miss a driver that is not listed, such as pg. NOTE, not part of this row: the guide's realtime wording (109-111) is too strong, as explained in REAL-005.",
+      "clauses": [
+        {
+          "clause": "examples that use Prisma",
+          "why": "The quoted store writes notes through Prisma. This suite starts this example, writes one note through Live and another through an action, reads both back, and then finds 2 notes after restarting the app on the same file. It also checks that an empty note, a wrong CSRF token, a missing Origin, invalid input and another session's snapshot are refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/orm-prisma/src/database.ts",
+              "start": 77,
+              "end": 83,
+              "quote": "await this.prisma.note.create({\n        data: { ...note, createdAt: new Date() },"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 21,
+              "end": 25,
+              "quote": "const examples: readonly (readonly [string, Factory, number])[] = [\n  ['orm-prisma', prismaApp, 4020],\n  ['orm-typeorm', typeormApp, 4021],\n  ['orm-drizzle', drizzleApp, 4022],\n];"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 95,
+              "end": 112,
+              "quote": "expect(list.json()['data']).toMatchObject({\n          total: 2,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 159,
+              "end": 164,
+              "quote": "(await new ExampleClient(base).get('/api/health')).json(),\n        ).toEqual({ status: 'ok', notes: 2 });"
+            }
+          ]
+        },
+        {
+          "clause": "examples that use TypeORM",
+          "why": "The quoted store writes notes through TypeORM. This suite starts this example, writes one note through Live and another through an action, reads both back, and then finds 2 notes after restarting the app on the same file. It also checks that an empty note, a wrong CSRF token, a missing Origin, invalid input and another session's snapshot are refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/orm-typeorm/src/database.ts",
+              "start": 29,
+              "end": 34,
+              "quote": "const row = await this.#notes.save(\n      this.#notes.create({ ...note, createdAt: new Date() }),"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 21,
+              "end": 25,
+              "quote": "const examples: readonly (readonly [string, Factory, number])[] = [\n  ['orm-prisma', prismaApp, 4020],\n  ['orm-typeorm', typeormApp, 4021],\n  ['orm-drizzle', drizzleApp, 4022],\n];"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 95,
+              "end": 112,
+              "quote": "expect(list.json()['data']).toMatchObject({\n          total: 2,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 159,
+              "end": 164,
+              "quote": "(await new ExampleClient(base).get('/api/health')).json(),\n        ).toEqual({ status: 'ok', notes: 2 });"
+            }
+          ]
+        },
+        {
+          "clause": "examples that use Drizzle",
+          "why": "The quoted store writes notes through Drizzle. This suite starts this example, writes one note through Live and another through an action, reads both back, and then finds 2 notes after restarting the app on the same file. It also checks that an empty note, a wrong CSRF token, a missing Origin, invalid input and another session's snapshot are refused.",
+          "proof": [
+            {
+              "kind": "implementation",
+              "file": "examples/orm-drizzle/src/database.ts",
+              "start": 41,
+              "end": 48,
+              "quote": "const [row] = await this.connection.db\n      .insert(notes)\n      .values({ ...note, createdAt: new Date() })"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 21,
+              "end": 25,
+              "quote": "const examples: readonly (readonly [string, Factory, number])[] = [\n  ['orm-prisma', prismaApp, 4020],\n  ['orm-typeorm', typeormApp, 4021],\n  ['orm-drizzle', drizzleApp, 4022],\n];"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 95,
+              "end": 112,
+              "quote": "expect(list.json()['data']).toMatchObject({\n          total: 2,"
+            },
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 159,
+              "end": 164,
+              "quote": "(await new ExampleClient(base).get('/api/health')).json(),\n        ).toEqual({ status: 'ok', notes: 2 });"
+            }
+          ]
+        },
+        {
+          "clause": "without shipping ORM in core",
+          "why": "The test reads every packages/*/package.json and fails if a listed ORM or database driver is in dependencies, peerDependencies, optionalDependencies or devDependencies. The guide says Nestvexa ships no ORM. In the shared example code, the ORM is hidden behind NotesStore.",
+          "kinds": ["test", "doc", "example"],
+          "kindsReason": "This clause says something is absent from the packages, so no package code implements it. The manifest test is the direct check.",
+          "proof": [
+            {
+              "kind": "test",
+              "file": "tests/orm-examples.test.ts",
+              "start": 204,
+              "end": 223,
+              "quote": "expect(\n        names.filter((dependency) => orm.test(dependency)),\n        entry,\n      ).toEqual([]);"
+            },
+            {
+              "kind": "doc",
+              "file": "docs/guides/auth-and-data.md",
+              "start": 38,
+              "end": 42,
+              "quote": "and checks that no\nNestvexa package depends on an ORM or a database driver."
+            },
+            {
+              "kind": "example",
+              "file": "examples/orm-drizzle/src/notes.ts",
+              "start": 49,
+              "end": 56,
+              "quote": "/** The persistence port every ORM implements in src/database.ts. */\nexport interface NotesStore {"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
