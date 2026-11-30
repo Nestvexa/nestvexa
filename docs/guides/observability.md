@@ -141,19 +141,19 @@ The `nestvexa` umbrella passes the log to Live itself. Pass it as
 `securityAudit` to `ActionsModule`, `UploadsModule`, `InertiaModule` and
 `RealtimeModule`, and to `LiveModule` when you use it without the umbrella.
 
-| Field       | Value                                                                                                                                                             |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema`    | `nestvexa.security-audit/1`                                                                                                                                       |
-| `time`      | ISO 8601 in UTC                                                                                                                                                   |
-| `type`      | `origin`, `csrf`, `authentication`, `authorization`, `rate-limit`, `identity-mismatch`, `token`, `upload` or `input`                                              |
-| `outcome`   | `denied`, or `suppressed` for a summary of dropped events (with `count`)                                                                                          |
-| `source`    | `live`, `actions`, `uploads`, `inertia` or `realtime` (`audit` for summaries)                                                                                     |
-| `code`      | The package's closed code, such as `CSRF_REJECTED` or `UPLOAD_INFECTED`; server actions use their reason, such as `POLICY`                                        |
-| `status`    | HTTP status of the refusal                                                                                                                                        |
-| `target`    | The component and action, action group and ID, upload operation, page component or realtime transport                                                             |
+| Field       | Value                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `schema`    | `nestvexa.security-audit/1`                                                                                                                                        |
+| `time`      | ISO 8601 in UTC                                                                                                                                                    |
+| `type`      | `origin`, `csrf`, `authentication`, `authorization`, `rate-limit`, `identity-mismatch`, `token`, `upload` or `input`                                               |
+| `outcome`   | `denied`, or `suppressed` for a summary of dropped events (with `count`)                                                                                           |
+| `source`    | `live`, `actions`, `uploads`, `inertia` or `realtime` (`audit` for summaries)                                                                                      |
+| `code`      | The package's closed code, such as `CSRF_REJECTED` or `UPLOAD_INFECTED`; server actions use their reason, such as `POLICY`                                         |
+| `status`    | HTTP status of the refusal                                                                                                                                         |
+| `target`    | The component and action, action group and ID, upload operation, page component or realtime transport                                                              |
 | `requestId` | The kernel correlation ID, or the request ID in a server action response. By default, the kernel accepts a well-formed `x-request-id` (`trustIncomingCorrelation`) |
-| `subject`   | Keyed pseudonym of the identity binding (Live, uploads, realtime), action subject or Inertia principal, when known                                                |
-| `tenant`    | Keyed pseudonym of the tenant, when known                                                                                                                         |
+| `subject`   | Keyed pseudonym of the identity binding (Live, uploads, realtime), action subject or Inertia principal, when known                                                 |
+| `tenant`    | Keyed pseudonym of the tenant, when known                                                                                                                          |
 
 What is reported:
 
@@ -176,8 +176,8 @@ Shared Live downloads (`RedisLiveStore`) cannot tell the two apart and report
 **Not reported:** successful requests, sign-ins and other authentication
 operations (host-owned), refusals by host guards, pipes and handlers, bodies the
 HTTP adapter rejects before Nestvexa sees them, malformed upload references
-rejected by form parsing, `@nestvexa/forms` CSRF failures, and unexpected server
-errors, which go to the exception filter's logger.
+rejected by form parsing, refusals in other packages (such as `@nestvexa/forms`,
+`@nestvexa/ai` and `@nestvexa/offline`), and unexpected server errors, which go to the exception filter's logger.
 
 Guarantees:
 

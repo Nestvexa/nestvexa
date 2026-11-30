@@ -302,12 +302,12 @@ realtime on Express and Fastify.
 `nestvexa.security-audit/1` events. It is off until `securityAudit` is set in the
 kernel registration (`CoreModule.forRoot(options, { securityAudit })`):
 
-| Option               | Default                 | Meaning                                                                                                  |
-| -------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `sink`               | required                | Receives every event. A throwing or rejecting sink never changes a request; slow synchronous work delays it |
-| `subjectKey`         | random key per process  | At least 32 bytes, for HMAC-SHA256 subject and tenant pseudonyms                                         |
-| `maxEventsPerMinute` | 600                     | Budget per event type. Dropped events are counted in a `suppressed` summary                              |
-| `maxPending`         | 1000                    | Unfinished asynchronous sink calls allowed at once                                                       |
+| Option               | Default                | Meaning                                                                                                     |
+| -------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `sink`               | required               | Receives every event. A throwing or rejecting sink never changes a request; slow synchronous work delays it |
+| `subjectKey`         | random key per process | At least 32 bytes, for HMAC-SHA256 subject and tenant pseudonyms                                            |
+| `maxEventsPerMinute` | 600                    | Budget per event type. Dropped events are counted in a `suppressed` summary                                 |
+| `maxPending`         | 1000                   | Unfinished asynchronous sink calls allowed at once                                                          |
 
 Pass the log as `securityAudit` to the feature packages. `stats` counts emitted,
 suppressed and failed events, and `flush()` emits pending summaries (also at
