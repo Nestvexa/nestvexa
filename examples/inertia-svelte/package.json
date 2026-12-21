@@ -31,7 +31,7 @@
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@types/express-session": "1.19.0",
     "svelte-check": "4.7.7",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "vite": "8.3.5"
   }
 }
